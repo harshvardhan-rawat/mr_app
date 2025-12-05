@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "204718858952",
+    "project_id": "visualpro-d759c",
+    "storage_bucket": "visualpro-d759c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:204718858952:android:92f10882dae2ab81b6bbfd",
+        "android_client_info": {
+          "package_name": "com.example.mr_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCAt6UkenE8K75Sv675ApBLq0cy_QQnz-8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
