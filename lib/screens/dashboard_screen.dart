@@ -5,6 +5,7 @@ import '../widgets/common_widgets.dart';
 import 'dart:ui'; // For ImageFilter
 import '../utils.dart'; // Import utils for getUniversalImage
 import '../utils/error_handler.dart';
+import 'package:intl/intl.dart';
 import 'dashboard_views/crm_dashboard.dart';
 import 'dashboard_views/doctors_list.dart';
 import 'dashboard_views/company_profile.dart';
@@ -23,6 +24,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
+  final TextEditingController _searchCtrl = TextEditingController();
 
   // Helper to map index to view ID for AppState
   String _getViewId(int index) {
@@ -284,103 +286,178 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final isSelected = _selectedIndex == index;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() => _selectedIndex = index);
-            state.setView(_getViewId(index));
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? const Color(0xFF5B58EB).withOpacity(0.1)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              border: isSelected
-                  ? Border.all(color: const Color(0xFF5B58EB).withOpacity(0.2))
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Icon(icon,
-                    size: 20,
+      child: ScaleTap(
+        onPressed: () {
+          setState(() => _selectedIndex = index);
+          state.setView(_getViewId(index));
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? const Color(0xFF5B58EB).withOpacity(0.1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            border: isSelected
+                ? Border.all(color: const Color(0xFF5B58EB).withOpacity(0.2))
+                : null,
+          ),
+          child: Row(
+            children: [
+              Icon(icon,
+                  size: 20,
+                  color: isSelected
+                      ? const Color(0xFF5B58EB)
+                      : Colors.grey.shade600),
+              const SizedBox(width: 12),
+              Text(
+                label,
+                style: TextStyle(
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? const Color(0xFF5B58EB)
-                        : Colors.grey.shade600),
-                const SizedBox(width: 12),
-                Text(
-                  label,
-                  style: TextStyle(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected
-                          ? const Color(0xFF5B58EB)
-                          : Colors.grey.shade700,
-                      fontSize: 14),
-                )
-              ],
-            ),
+                        : Colors.grey.shade700,
+                    fontSize: 14),
+              )
+            ],
           ),
         ),
       ),
     );
   }
 
+  String _getViewTitle(String view) {
+    if (view == 'dashboard') return 'Overview';
+    if (view == 'doctors') return 'All Doctors';
+    if (view == 'reports') return 'Analytics';
+    if (view == 'inventory') return 'Inventory';
+    if (view == 'schedule') return 'Schedule';
+    if (view == 'expenses') return 'Expenses';
+    if (view == 'company') return 'Company';
+    if (view == 'settings') return 'Settings';
+    return 'Overview';
+  }
+
   Widget _buildHeader(BuildContext context, AppState state) {
+    // Sync Search Controller
+    if (_searchCtrl.text != state.searchQuery) {
+      _searchCtrl.text = state.searchQuery;
+      _searchCtrl.selection = TextSelection.fromPosition(
+          TextPosition(offset: _searchCtrl.text.length));
+    }
+
     return Container(
       padding: const EdgeInsets.fromLTRB(32, 24, 32, 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text("Welcome,",
-                  style: TextStyle(
-                      fontSize: 20,
-                      color: Colors.grey.shade800,
-                      fontWeight: FontWeight.w500,
-                      height: 1.0,
-                      letterSpacing: -0.5)),
-              Text(state.userName,
-                  style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1A1F36),
-                      height: 1.2,
-                      letterSpacing: -0.5)),
-            ],
-          ),
+          if (state.currentView != 'doctors' &&
+              state.currentView != 'inventory')
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _getViewTitle(state.currentView),
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF1A237E),
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  Text(
+                    DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF5B58EB),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (state.currentView == 'doctors' ||
+              state.currentView == 'inventory')
+            Expanded(
+              child: Container(
+                height: 50,
+                margin: const EdgeInsets.only(right: 24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.blue.withOpacity(0.05),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5))
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(30),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      height: 50,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.6),
+                          borderRadius: BorderRadius.circular(30),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.5))),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (v) => state.setSearchQuery(v),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        decoration: InputDecoration(
+                          filled: false,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                          border: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          hintText: state.currentView == 'inventory'
+                              ? "Search inventory..."
+                              : "Search doctor name...",
+                          hintStyle: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontWeight: FontWeight.w500),
+                          icon: const Icon(Icons.search,
+                              color: Color(0xFF5B58EB)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Row(
             children: [
               // Notification Button
-              ClipRRect(
-                borderRadius: BorderRadius.circular(50),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: Container(
-                    width: 45,
-                    height: 45,
-                    decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.65),
-                        shape: BoxShape.circle,
-                        border:
-                            Border.all(color: Colors.white.withOpacity(0.8)),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.blue.withOpacity(0.05),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10))
-                        ]),
-                    child: IconButton(
-                      icon: const Icon(Icons.notifications_none_rounded,
+              ScaleTap(
+                onPressed: () => _showNotificationDialog(context),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(50),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      width: 45,
+                      height: 45,
+                      decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.65),
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.8)),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.blue.withOpacity(0.05),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10))
+                          ]),
+                      child: const Icon(Icons.notifications_none_rounded,
                           color: Colors.grey),
-                      onPressed: () => _showNotificationDialog(context),
                     ),
                   ),
                 ),
@@ -389,54 +466,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 24),
 
               // Glass User Badge (Top Right)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(30),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() => _selectedIndex = 7);
-                        state.setView('settings');
-                      },
-                      borderRadius: BorderRadius.circular(30),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.65),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                                color: Colors.white.withOpacity(0.8)),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.blue.withOpacity(0.05),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 10))
-                            ]),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              radius: 16,
-                              backgroundColor: Colors.white,
-                              backgroundImage: state.companyLogoPath != null
-                                  ? getUniversalImageProvider(
-                                      state.companyLogoPath!)
-                                  : null,
-                              child: state.companyLogoPath == null
-                                  ? const Icon(Icons.person,
-                                      size: 18, color: Colors.grey)
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(state.userName,
-                                style: const TextStyle(
-                                    color: Color(0xFF1A1F36),
-                                    fontWeight: FontWeight.w600)),
-                          ],
-                        ),
+              ScaleTap(
+                onPressed: () {
+                  setState(() => _selectedIndex = 7);
+                  state.setView('settings');
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(30),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.65),
+                          borderRadius: BorderRadius.circular(30),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.8)),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.blue.withOpacity(0.05),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10))
+                          ]),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: Colors.white,
+                            backgroundImage: state.companyLogoPath != null
+                                ? getUniversalImageProvider(
+                                    state.companyLogoPath!,
+                                    width: 100)
+                                : null,
+                            child: state.companyLogoPath == null
+                                ? const Icon(Icons.person,
+                                    size: 18, color: Colors.grey)
+                                : null,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(state.userName,
+                              style: const TextStyle(
+                                  color: Color(0xFF1A1F36),
+                                  fontWeight: FontWeight.w600)),
+                        ],
                       ),
                     ),
                   ),
@@ -450,6 +524,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showNotificationDialog(BuildContext context) {
+    var state = context.read<AppState>();
+    final upcomingAppointments = state.appointments
+        .where((a) => a.date.isAfter(DateTime.now()))
+        .toList();
+
+    // Sort by date (soonest first)
+    upcomingAppointments.sort((a, b) => a.date.compareTo(b.date));
+
+    final lowStockItems = state.inventory.where((i) => i.quantity < 5).toList();
+
+    // BIRTHDAY LOGIC
+    final birthdays = <Map<String, String>>[];
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
+
+    for (final cat in state.categories) {
+      for (final doc in cat.doctors) {
+        if (doc.dob.isEmpty) continue;
+        try {
+          final parts = doc.dob.split('/'); // d/m/y
+          if (parts.length == 3) {
+            final d = int.parse(parts[0]);
+            final m = int.parse(parts[1]);
+
+            if (d == now.day && m == now.month) {
+              birthdays.add({
+                'name': doc.name,
+                'msg': 'Happening Today!',
+                'type': 'today'
+              });
+            } else if (d == tomorrow.day && m == tomorrow.month) {
+              birthdays.add({
+                'name': doc.name,
+                'msg': 'Coming up Tomorrow',
+                'type': 'tomorrow'
+              });
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
     showGeneralDialog(
         context: context,
         barrierDismissible: true,
@@ -467,11 +583,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                       child: Container(
-                        width: 320,
-                        height: 400,
+                        width: 340,
+                        constraints: const BoxConstraints(maxHeight: 500),
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.9), // Light bg
+                            color: Colors.white.withOpacity(0.95),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: Colors.white),
                             boxShadow: [
@@ -482,27 +598,98 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ]),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text("Notifications",
-                                style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1A1F36))),
-                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                const Icon(Icons.notifications_active_rounded,
+                                    color: Color(0xFF5B58EB), size: 20),
+                                const SizedBox(width: 8),
+                                const Text("Updates & Alerts",
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1A1F36))),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
                             Expanded(
-                              child: ListView(
-                                children: [
-                                  _buildNotificationItem(
-                                      "Upcoming visit with Dr. Sharma in 30 mins",
-                                      "Just now"),
-                                  _buildNotificationItem(
-                                      "New inventory stock arrived",
-                                      "2 hours ago"),
-                                  _buildNotificationItem(
-                                      "Monthly report is ready to view",
-                                      "Yesterday"),
-                                ],
-                              ),
+                              child: (upcomingAppointments.isEmpty &&
+                                      lowStockItems.isEmpty &&
+                                      birthdays.isEmpty)
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.check_circle_outline,
+                                              size: 40,
+                                              color:
+                                                  Colors.grey.withOpacity(0.5)),
+                                          const SizedBox(height: 10),
+                                          Text("All caught up!",
+                                              style: TextStyle(
+                                                  color: Colors.grey.shade600)),
+                                        ],
+                                      ),
+                                    )
+                                  : ListView(
+                                      shrinkWrap: true,
+                                      children: [
+                                        // BIRTHDAYS
+                                        if (birthdays.isNotEmpty) ...[
+                                          const Text("🎂 Birthdays",
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.pinkAccent)),
+                                          const SizedBox(height: 8),
+                                          ...birthdays.map((b) =>
+                                              _buildNotificationItem(
+                                                  "Dr. ${b['name']}'s Birthday",
+                                                  b['msg']!,
+                                                  icon: Icons.cake_rounded,
+                                                  iconColor:
+                                                      Colors.pinkAccent)),
+                                          const Divider(height: 24),
+                                        ],
+
+                                        if (lowStockItems.isNotEmpty) ...[
+                                          const Text("⚠️ Low Stock Alert",
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.redAccent)),
+                                          const SizedBox(height: 8),
+                                          ...lowStockItems.map((item) =>
+                                              _buildNotificationItem(
+                                                  "Low stock: ${item.name}",
+                                                  "Only ${item.quantity} left!",
+                                                  icon: Icons.warning_rounded,
+                                                  iconColor: Colors.redAccent)),
+                                          const Divider(height: 24),
+                                        ],
+                                        if (upcomingAppointments
+                                            .isNotEmpty) ...[
+                                          const Text("📅 Upcoming",
+                                              style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.grey)),
+                                          const SizedBox(height: 8),
+                                          ...upcomingAppointments.map((appt) {
+                                            final timeStr =
+                                                "${appt.date.day}/${appt.date.month} at ${appt.date.hour}:${appt.date.minute.toString().padLeft(2, '0')}";
+                                            return _buildNotificationItem(
+                                                "Meeting with ${appt.doctorName}",
+                                                timeStr,
+                                                icon: Icons
+                                                    .calendar_today_rounded,
+                                                iconColor:
+                                                    const Color(0xFF5B58EB));
+                                          }),
+                                        ]
+                                      ],
+                                    ),
                             )
                           ],
                         ),
@@ -519,32 +706,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
         });
   }
 
-  Widget _buildNotificationItem(String text, String time) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+  Widget _buildNotificationItem(String title, String subtitle,
+      {IconData? icon, Color? iconColor}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 5,
+                offset: const Offset(0, 2))
+          ]),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 8,
-            height: 8,
-            margin: const EdgeInsets.only(top: 6),
-            decoration: const BoxDecoration(
-                color: Color(0xFF5B58EB), shape: BoxShape.circle),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: (iconColor ?? Colors.blue).withOpacity(0.1),
+                shape: BoxShape.circle),
+            child: Icon(icon ?? Icons.circle,
+                size: 16, color: iconColor ?? Colors.blue),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(text,
+                Text(title,
                     style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFF1A1F36))),
                 const SizedBox(height: 4),
-                Text(time,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500))
+                Text(subtitle,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600))
               ],
             ),
           )

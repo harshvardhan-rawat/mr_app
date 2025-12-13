@@ -13,88 +13,103 @@ class CompanyProfileView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-        child: SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            // Using FrostedGlassCard instead of dark container
-            FrostedGlassCard(
-              width: 500,
-              padding: const EdgeInsets.fromLTRB(40, 80, 40, 40),
-              child: Column(
-                children: [
-                  const SizedBox(height: 20),
-                  Text(state.companyName,
-                      style: const TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF1A1F36), // Dark Navy
-                          letterSpacing: -0.5)),
-                  const SizedBox(height: 8),
-                  Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                          color: const Color(0xFF5B58EB).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20)),
-                      child: const Text("Medical Representative Portal",
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF5B58EB),
-                              fontWeight: FontWeight.bold))),
-                  const SizedBox(height: 40),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          // Using FrostedGlassCard instead of dark container
+          FrostedGlassCard(
+            width: 500,
+            padding: const EdgeInsets.fromLTRB(32, 60, 32, 24),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                const SizedBox(height: 20),
+                StaggeredItem(
+                  index: 1,
+                  child: Column(
+                    children: [
+                      Text(state.companyName,
+                          style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF1A1F36), // Dark Navy
+                              letterSpacing: -0.5)),
+                      const SizedBox(height: 8),
+                      Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF5B58EB).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20)),
+                          child: const Text("Medical Representative Portal",
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF5B58EB),
+                                  fontWeight: FontWeight.bold))),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
 
-                  // Inner Info Container
-                  Container(
-                    padding: const EdgeInsets.all(24),
+                // Inner Info Container
+                StaggeredItem(
+                  index: 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.grey.shade100),
+                        color: Colors.white.withOpacity(0.4),
+                        borderRadius: BorderRadius.circular(24),
+                        border:
+                            Border.all(color: Colors.white.withOpacity(0.6)),
                         boxShadow: [
                           BoxShadow(
-                              color: Colors.black.withOpacity(0.02),
-                              blurRadius: 10,
-                              offset: const Offset(0, 5))
+                              color: const Color(0xFF5B58EB).withOpacity(0.04),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4))
                         ]),
                     child: Column(
                       children: [
                         _buildInfoRow(Icons.person_outline, "Representative",
                             state.userName),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child:
-                                Divider(height: 1, color: Color(0xFFEEEEEE))),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(
+                                height: 1,
+                                color: Colors.blue.withOpacity(0.08))),
                         _buildInfoRow(Icons.email_outlined, "Contact",
                             state.contactEmail),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child:
-                                Divider(height: 1, color: Color(0xFFEEEEEE))),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(
+                                height: 1,
+                                color: Colors.blue.withOpacity(0.08))),
                         _buildInfoRow(
                             Icons.phone_outlined, "Phone", state.contactPhone),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child:
-                                Divider(height: 1, color: Color(0xFFEEEEEE))),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(
+                                height: 1,
+                                color: Colors.blue.withOpacity(0.08))),
                         _buildInfoRow(Icons.location_on_outlined, "Region",
                             state.location),
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child:
-                                Divider(height: 1, color: Color(0xFFEEEEEE))),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Divider(
+                                height: 1,
+                                color: Colors.blue.withOpacity(0.08))),
                         _buildInfoRow(Icons.verified_user_outlined,
                             "License ID", "MR-2024-8859"),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 30),
+                ),
+                const SizedBox(height: 20),
 
-                  // Edit Button
-                  ElevatedButton.icon(
+                // Edit Button
+                StaggeredItem(
+                  index: 3,
+                  child: ElevatedButton.icon(
                       onPressed: () => onEditProfile(context, state),
                       style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -105,26 +120,29 @@ class CompanyProfileView extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 24, vertical: 12)),
                       icon: const Icon(Icons.edit, size: 18),
-                      label: const Text("Edit Company Details"))
-                ],
-              ),
+                      label: const Text("Edit Company Details")),
+                )
+              ],
             ),
+          ),
 
-            // Floating Logo
-            Positioned(
-              top: -60,
+          // Floating Logo
+          Positioned(
+            top: -60,
+            child: StaggeredItem(
+              index: 0,
               child: Container(
                 width: 120,
                 height: 120,
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Colors.white.withOpacity(0.85),
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                          color: const Color(0xFF5B58EB).withOpacity(0.15),
+                          color: const Color(0xFF5B58EB).withOpacity(0.2),
                           blurRadius: 30,
-                          offset: const Offset(0, 10))
+                          offset: const Offset(0, 15))
                     ]),
                 child: ClipOval(
                   child: state.companyLogoPath != null
@@ -145,10 +163,10 @@ class CompanyProfileView extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
-      ]),
-    ));
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildInfoRow(IconData icon, String label, String value) {

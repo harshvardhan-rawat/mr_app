@@ -32,52 +32,145 @@ class _SlideshowPlayerState extends State<SlideshowPlayer> {
 
   void _finishPresentation() {
     final int duration = DateTime.now().difference(_startTime).inSeconds;
-    Provider.of<AppState>(context, listen: false).addReport(
-        widget.doctorName, widget.visualAid.name, duration,
-        lat: widget.latitude, lng: widget.longitude);
-    Navigator.pop(context);
+
+    // Local state for the dialog
+    int rating = 0;
+    bool promisedRx = false;
+    final noteController = TextEditingController();
 
     showDialog(
         context: context,
-        builder: (c) => Dialog(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              child: TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 800),
-                  tween: Tween(begin: 0.0, end: 1.0),
-                  curve: Curves.elasticOut,
-                  builder: (context, val, child) {
-                    return Transform.scale(
-                      scale: val,
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24)),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: const BoxDecoration(
-                                  color: Color(0xFFE8F5E9),
-                                  shape: BoxShape.circle),
-                              child: const Icon(Icons.check_rounded,
-                                  color: Color(0xFF2E7D32), size: 40),
-                            ),
-                            const SizedBox(height: 16),
-                            const Text("Report Saved!",
-                                style: TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 20)),
-                            const SizedBox(height: 8),
-                            const Text("Great job on your presentation.",
-                                style: TextStyle(color: Colors.grey)),
-                          ],
+        barrierDismissible: false,
+        builder: (context) {
+          return StatefulBuilder(builder: (context, setState) {
+            return Dialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24)),
+              child: Container(
+                width: MediaQuery.of(context).size.width,
+                constraints: const BoxConstraints(maxWidth: 500),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("Visit Feedback",
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+
+                    // Rating
+                    const Text("Doctor Interest Level",
+                        style: TextStyle(
+                            color: Colors.grey,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(5, (index) {
+                        return IconButton(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          constraints: const BoxConstraints(),
+                          onPressed: () => setState(() => rating = index + 1),
+                          icon: Icon(
+                            index < rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 30,
+                            color: Colors.amber,
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Prescription Toggle
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("Promised Prescription?",
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 13)),
+                        Transform.scale(
+                          scale: 0.8,
+                          child: Switch(
+                            value: promisedRx,
+                            activeColor: const Color(0xFF5B58EB),
+                            onChanged: (val) =>
+                                setState(() => promisedRx = val),
+                          ),
+                        )
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Notes
+                    TextField(
+                      controller: noteController,
+                      maxLines: 2,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: "Quick Notes / Follow-up",
+                        labelStyle: const TextStyle(fontSize: 13),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
                         ),
+                        filled: true,
+                        fillColor: Colors.grey[100],
                       ),
-                    );
-                  }),
-            ));
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Submit Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF5B58EB),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          // Save Report
+                          Provider.of<AppState>(context, listen: false)
+                              .addReport(CallReport(
+                            id: DateTime.now().toString(),
+                            doctorName: widget.doctorName,
+                            visualAidName: widget.visualAid.name,
+                            durationSeconds: duration,
+                            date: DateTime.now(),
+                            latitude: widget.latitude,
+                            longitude: widget.longitude,
+                            rating: rating,
+                            promisedPrescription: promisedRx,
+                            feedbackNotes: noteController.text.trim(),
+                          ));
+
+                          // Close Dialog
+                          Navigator.pop(context);
+                          // Close Player
+                          Navigator.pop(context);
+                        },
+                        child: const Text("Submit Report",
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold)),
+                      ),
+                    )
+                  ],
+                ),
+              ),
+            );
+          });
+        });
   }
 
   @override
@@ -109,9 +202,17 @@ class _SlideshowPlayerState extends State<SlideshowPlayer> {
         Positioned(
             top: 40,
             right: 20,
-            child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 30),
-                onPressed: _finishPresentation)),
+            child: Container(
+                decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.6),
+                    shape: BoxShape.circle,
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black12, blurRadius: 4)
+                    ]),
+                child: IconButton(
+                    icon:
+                        const Icon(Icons.close, color: Colors.white, size: 30),
+                    onPressed: _finishPresentation))),
         Positioned(
             bottom: 30,
             left: 0,

@@ -184,13 +184,15 @@ class _GradientBorderPainter extends CustomPainter {
 class DonutChartPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
-  DonutChartPainter({required this.values, required this.colors});
+  final double width;
+  DonutChartPainter(
+      {required this.values, required this.colors, this.width = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = min(size.width / 2, size.height / 2);
-    final strokeWidth = radius * 0.4;
+    final strokeWidth = width > 0 ? width : radius * 0.4;
     final rect =
         Rect.fromCircle(center: center, radius: radius - strokeWidth / 2);
 
@@ -222,8 +224,35 @@ class DonutChartPainter extends CustomPainter {
 }
 
 // --- BACKGROUND MESH GRADIENT (VIBRANT AERO THEME) ---
-class MeshGradientBackground extends StatelessWidget {
+// --- ANIMATED BACKGROUND MESH GRADIENT ---
+class MeshGradientBackground extends StatefulWidget {
   const MeshGradientBackground({super.key});
+
+  @override
+  State<MeshGradientBackground> createState() => _MeshGradientBackgroundState();
+}
+
+class _MeshGradientBackgroundState extends State<MeshGradientBackground>
+    with TickerProviderStateMixin {
+  late AnimationController _c1;
+  late AnimationController _c2;
+
+  @override
+  void initState() {
+    super.initState();
+    _c1 =
+        AnimationController(vsync: this, duration: const Duration(seconds: 10))
+          ..repeat(reverse: true);
+    _c2 = AnimationController(vsync: this, duration: const Duration(seconds: 7))
+      ..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c1.dispose();
+    _c2.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -234,41 +263,59 @@ class MeshGradientBackground extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
+                Color(0xFFEFEDFD), // Stronger Lavender Tint at Top
+                Color(0xFFE8EAF6), // Soft Indigo
                 Color(0xFFE3F2FD), // Light Blue
-                Color(0xFFEDE7F6), // Deep Lavender
-                Color(0xFFE0F7FA), // Cyan Tint
               ])),
-      child: Stack(
-        children: [
-          // 1. Primary Vibrant Blob (Blue-Purple)
-          Positioned(
-              top: -150,
-              left: -100,
-              child: _buildOrb(const Color(0xFF5B58EB).withOpacity(0.35))),
+      child: RepaintBoundary(
+        child: Stack(
+          children: [
+            // 1. Primary Vibrant Blob (Blue-Purple) - Moves Diagonally
+            AnimatedBuilder(
+              animation: _c1,
+              builder: (context, _) => Positioned(
+                  top: -80 + (_c1.value * 60), // Moved down to be visible
+                  left: -80 + (_c1.value * 40),
+                  child: _buildOrb(const Color(0xFF5B58EB)
+                      .withOpacity(0.45))), // Increased opacity
+            ),
 
-          // 2. Secondary Vibrant Blob (Cyan-Teal)
-          Positioned(
-              bottom: -200,
-              right: -100,
-              child: _buildOrb(const Color(0xFF00BFA5).withOpacity(0.25))),
+            // 2. Secondary Vibrant Blob (Cyan-Blue) - Moves Horizontally at Top Right
+            AnimatedBuilder(
+              animation: _c2,
+              builder: (context, _) => Positioned(
+                  top: -50 + (_c2.value * 40),
+                  right: -60 + (_c2.value * 50),
+                  child: _buildOrb(const Color(0xFF00C6FF).withOpacity(0.35))),
+            ),
 
-          // 3. Highlight Blob (Pink/Orange) - Adds warmth
-          Positioned(
-              top: 200,
-              right: 50,
-              child: _buildOrb(const Color(0xFFFF4081).withOpacity(0.15))),
+            // 3. Highlight Blob (Pink/Orange) - Scales/Pulses
+            AnimatedBuilder(
+              animation: _c1,
+              builder: (context, _) => Positioned(
+                  top: 200 + (_c1.value * 20),
+                  right: 50 - (_c1.value * 20),
+                  child: Transform.scale(
+                    scale: 0.8 + (_c1.value * 0.4),
+                    child: _buildOrb(const Color(0xFFFF4081).withOpacity(0.15)),
+                  )),
+            ),
 
-          // 4. Deep Depth Blob (Royal Blue)
-          Positioned(
-              bottom: 100,
-              left: -50,
-              child: _buildOrb(const Color(0xFF2979FF).withOpacity(0.15))),
+            // 4. Deep Depth Blob (Royal Blue)
+            AnimatedBuilder(
+              animation: _c2,
+              builder: (context, _) => Positioned(
+                  bottom: 100,
+                  left: -50 + (_c2.value * 60),
+                  child: _buildOrb(const Color(0xFF2979FF).withOpacity(0.15))),
+            ),
 
-          // Glass Blur Overlay
-          BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 80, sigmaY: 80),
-              child: Container(color: Colors.white.withOpacity(0.1))),
-        ],
+            // Glass Blur Overlay
+            BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+                child: Container(color: Colors.white.withOpacity(0.1))),
+          ],
+        ),
       ),
     );
   }
@@ -310,7 +357,7 @@ class FrostedGlassCard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
           child: Container(
             width: width,
             height: height,
@@ -321,8 +368,8 @@ class FrostedGlassCard extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Colors.white.withOpacity(0.8),
-                      Colors.white.withOpacity(0.5),
+                      Colors.white.withOpacity(0.7),
+                      Colors.white.withOpacity(0.6),
                     ]),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
@@ -420,7 +467,8 @@ class GlassUserBadge extends StatelessWidget {
                   radius: 16,
                   backgroundColor: Colors.white.withOpacity(0.8),
                   backgroundImage: imagePath != null
-                      ? getUniversalImageProvider(imagePath!) // Requires utils
+                      ? getUniversalImageProvider(imagePath!,
+                          width: 100) // Optimize
                       : null,
                   child: imagePath == null
                       ? const Icon(Icons.person, color: Colors.grey, size: 18)
@@ -603,84 +651,155 @@ class _HoverCardState extends State<HoverCard> {
   }
 }
 
-// --- CRM STAT CARD (ORGANIC GLASS STYLE) ---
+// --- CRM STAT CARD (COLORFUL GRADIENT STYLE) ---
 class CRMStatCard extends StatelessWidget {
   final String title;
   final String value;
   final String subtitle;
   final IconData icon;
-  final Color color;
+  final List<Color> gradientColors;
+
   const CRMStatCard(
       {super.key,
       required this.title,
       required this.value,
       required this.subtitle,
       required this.icon,
-      required this.color});
+      required this.gradientColors});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12), // Reduced padding
-      decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(
-                color: color.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10))
-          ]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center, // Changed to center
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6), // Reduced padding
+    // Parse value to int for animation if possible
+    int? numericValue = int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), ''));
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final double h = constraints.maxHeight;
+      // Check if we are in a constrained height environment
+      final bool isTight = h < 145 && h.isFinite;
+
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: gradientColors),
+            boxShadow: [
+              BoxShadow(
+                  color: gradientColors.last.withOpacity(0.4),
+                  blurRadius: 16,
+                  offset: const Offset(0, 8))
+            ]),
+        child: Stack(
+          children: [
+            // Decorative Overlay Shape (The "Elegance" Curve)
+            Positioned(
+              right: -20,
+              top: -20,
+              child: Container(
+                width: 100,
+                height: 100,
                 decoration: BoxDecoration(
-                    color: color.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(icon, color: color, size: 18), // Reduced size
+                  color: Colors.white.withOpacity(0.1),
+                  borderRadius: const BorderRadius.only(
+                    bottomLeft: Radius.circular(50),
+                    topLeft: Radius.circular(50),
+                    bottomRight: Radius.circular(50),
+                  ),
+                ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12, // Reduced font
-                        fontWeight: FontWeight.w600)),
+            ),
+            Positioned(
+              left: -20,
+              bottom: -20,
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.08),
+                  shape: BoxShape.circle,
+                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8), // Reduced spacing
-          Text(value,
-              style: const TextStyle(
-                  color: Color(0xFF1A1F36),
-                  fontSize: 24, // Reduced font
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5)),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 2), // Reduced padding
-            decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20)),
-            child: Text(subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: color,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700)), // Reduced font
-          )
-        ],
-      ),
-    );
+            ),
+
+            // Content
+            Padding(
+              padding: EdgeInsets.all(isTight ? 12 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            shape: BoxShape.circle),
+                        child: Icon(icon, color: Colors.white, size: 18),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Colors.white.withOpacity(0.9),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                  // Use Flexible to allow value to shrink if absolutely necessary, or just fit
+                  numericValue != null
+                      ? TweenAnimationBuilder<int>(
+                          tween: IntTween(begin: 0, end: numericValue),
+                          duration: const Duration(milliseconds: 1500),
+                          curve: Curves.easeOutExpo,
+                          builder: (context, val, child) => FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                                "$val${value.replaceAll(RegExp(r'[0-9]'), '')}",
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5)),
+                          ),
+                        )
+                      : FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(value,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5)),
+                        ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20)),
+                    child: Text(subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700)),
+                  )
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -703,7 +822,7 @@ class DoctorSummaryCard extends StatelessWidget {
     return Expanded(
       child: Container(
         height: 120,
-        padding: const EdgeInsets.all(16),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -714,45 +833,74 @@ class DoctorSummaryCard extends StatelessWidget {
                   blurRadius: 10,
                   offset: const Offset(0, 4))
             ]),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                        color: gradientColors.first.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10)),
-                    child: Icon(icon, color: gradientColors.last, size: 18))
-              ]),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(value,
-                    style: const TextStyle(
-                        color: Color(0xFF1A1F36),
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800)),
-                Text(title,
-                    style: TextStyle(
-                        color: Colors.grey.shade500,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600))
-              ])
-            ]),
+        child: Stack(
+          children: [
+            Positioned(
+                right: -30,
+                top: -30,
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                      color: gradientColors.last.withOpacity(0.05),
+                      shape: BoxShape.circle),
+                )),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                  color: gradientColors.first.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(10)),
+                              child: Icon(icon,
+                                  color: gradientColors.last, size: 18))
+                        ]),
+                    Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(value,
+                              style: const TextStyle(
+                                  color: Color(0xFF1A1F36),
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800)),
+                          Text(title,
+                              style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600))
+                        ])
+                  ]),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 // --- SIMPLE BAR CHART ---
-class SimpleBarChart extends StatelessWidget {
+class SimpleBarChart extends StatefulWidget {
   final List<int> values;
   const SimpleBarChart({super.key, required this.values});
 
   @override
+  State<SimpleBarChart> createState() => _SimpleBarChartState();
+}
+
+class _SimpleBarChartState extends State<SimpleBarChart> {
+  int? _touchedIndex;
+
+  @override
   Widget build(BuildContext context) {
-    if (values.isEmpty) return const SizedBox();
-    int maxVal = values.reduce(max);
+    if (widget.values.isEmpty) return const SizedBox();
+    int maxVal = widget.values.reduce(max);
     if (maxVal == 0) maxVal = 1;
 
     final today = DateTime.now();
@@ -765,6 +913,8 @@ class SimpleBarChart extends StatelessWidget {
       'Sat',
       'Sun'
     ];
+    // Reverse logic if data is [Mon, Tue... Today] or [Today-6, Today-5... Today]
+    // Assuming values are [Day-6, ..., Today]
     final List<String> labels = List.generate(7, (index) {
       final date = today.subtract(Duration(days: 6 - index));
       return weekDays[date.weekday - 1];
@@ -790,82 +940,135 @@ class SimpleBarChart extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Activity Trend",
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                      color: Color(0xFF1A1F36))),
-              Icon(Icons.show_chart_rounded, color: Colors.grey.shade400)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Activity Trend",
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: Color(0xFF1A1F36))),
+                  const SizedBox(height: 4),
+                  Text("Last 7 Days Performance",
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade500,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+              Icon(Icons.bar_chart_rounded, color: Colors.grey.shade300)
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 30), // More space for floating tooltips
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(values.length, (index) {
-                final v = values[index];
+              children: List.generate(widget.values.length, (index) {
+                final v = widget.values[index];
                 final isToday = index == 6;
+                final isTouched = _touchedIndex == index;
                 final targetHeight = (v / maxVal) * 120;
 
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Tooltip(
-                      message: "$v Presentations on ${labels[index]}",
-                      child: Stack(
+                return GestureDetector(
+                  onTapDown: (_) => setState(() => _touchedIndex = index),
+                  onTapUp: (_) => setState(() => _touchedIndex = null),
+                  onTapCancel: () => setState(() => _touchedIndex = null),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      // Floating Tooltip Bubble
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: isTouched ? 1.0 : 0.0,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF1A1F36),
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4))
+                              ]),
+                          child: Text(
+                            "$v",
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12),
+                          ),
+                        ),
+                      ),
+                      // The Bar
+                      Stack(
                         alignment: Alignment.bottomCenter,
                         children: [
                           Container(
-                            width: 32, // Wider bars
+                            width: 32,
                             height: 120,
                             decoration: BoxDecoration(
-                              color: const Color(
-                                  0xFFF7F9FC), // Very light grey track
+                              color: const Color(0xFFF7F9FC),
                               borderRadius: BorderRadius.circular(16),
                             ),
                           ),
-                          // ANIMATED BAR GROWTH
                           TweenAnimationBuilder<double>(
                               tween: Tween<double>(begin: 0, end: targetHeight),
-                              duration: Duration(
-                                  milliseconds: 1200 +
-                                      (index * 100)), // Staggered duration
-                              curve: Curves.elasticOut, // BOUNCY EFFECT
+                              duration:
+                                  Duration(milliseconds: 1200 + (index * 100)),
+                              curve: Curves.elasticOut,
                               builder: (context, height, child) {
-                                return Container(
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
                                   width: 32,
                                   height: height,
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
-                                      colors: isToday
+                                      colors: isTouched
                                           ? [
-                                              const Color(0xFF5B58EB),
-                                              const Color(0xFF9089F0)
-                                            ]
-                                          : [
-                                              const Color(0xFFE0E6ED),
-                                              const Color(0xFFE8EEF5)
-                                            ],
+                                              const Color(0xFF42A5F5),
+                                              const Color(0xFF64B5F6)
+                                            ] // Highlight color
+                                          : (isToday
+                                              ? [
+                                                  const Color(0xFF5B58EB),
+                                                  const Color(0xFF9089F0)
+                                                ]
+                                              : [
+                                                  const Color(0xFFE0E6ED),
+                                                  const Color(0xFFE8EEF5)
+                                                ]),
                                       begin: Alignment.bottomCenter,
                                       end: Alignment.topCenter,
                                     ),
                                     borderRadius: BorderRadius.circular(16),
+                                    boxShadow: isTouched
+                                        ? [
+                                            BoxShadow(
+                                                color: const Color(0xFF42A5F5)
+                                                    .withOpacity(0.4),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 4))
+                                          ]
+                                        : [],
                                   ),
                                 );
                               }),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(labels[index],
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isToday
-                                ? const Color(0xFF5B58EB)
-                                : Colors.grey.shade400)),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(labels[index],
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isToday || isTouched
+                                  ? const Color(0xFF5B58EB)
+                                  : Colors.grey.shade400)),
+                    ],
+                  ),
                 );
               }),
             ),
@@ -975,6 +1178,219 @@ class _AnimatedGradientBoxState extends State<AnimatedGradientBox>
           ],
         ),
       ),
+    );
+  }
+}
+
+// --- GLASS ACTION BUTTON (PREMIUM BLURRY STYLE) ---
+class GlassActionButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final Color?
+      color; // Optional override color for icon/text (defaults to white)
+  final bool isSubtle; // For smaller, subtle buttons
+
+  const GlassActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.color,
+    this.isSubtle = false,
+  });
+
+  @override
+  State<GlassActionButton> createState() => _GlassActionButtonState();
+}
+
+class _GlassActionButtonState extends State<GlassActionButton> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          transform: Matrix4.identity()..scale(_isPressed ? 0.96 : 1.0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              // Shadow Logic:
+              // User said "shadow is going too down".
+              // Idle: Tight shadow (offset 0, 4).
+              // Hover: Slightly blurrier but SAME offset (don't move down).
+              // Pressed: Very tight (offset 0, 2).
+              BoxShadow(
+                color: (widget.color ?? const Color(0xFF5B58EB))
+                    .withOpacity(_isHovered ? 0.25 : (_isPressed ? 0.1 : 0.15)),
+                blurRadius: _isHovered ? 20 : 10,
+                offset: _isPressed ? const Offset(0, 2) : const Offset(0, 4),
+              )
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(30),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: Container(
+                padding: widget.isSubtle
+                    ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12)
+                    : const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2), // The Glass tint
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(
+                      color: Colors.white.withOpacity(0.4), width: 1.5),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(widget.icon,
+                        color: widget.color ?? Colors.white,
+                        size: widget.isSubtle ? 18 : 22),
+                    const SizedBox(width: 12),
+                    Text(
+                      widget.label,
+                      style: TextStyle(
+                          color: widget.color ?? Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: widget.isSubtle ? 13 : 16),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- SCALE TAP ANIMATION ---
+class ScaleTap extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onPressed;
+  final Duration duration;
+  final double scaleMin;
+  const ScaleTap({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    this.duration = const Duration(milliseconds: 100),
+    this.scaleMin = 0.95,
+  });
+
+  @override
+  State<ScaleTap> createState() => _ScaleTapState();
+}
+
+class _ScaleTapState extends State<ScaleTap>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _scale = Tween<double>(begin: 1.0, end: widget.scaleMin)
+        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onTapDown(TapDownDetails details) => _controller.forward();
+  void _onTapUp(TapUpDetails details) {
+    _controller.reverse();
+    widget.onPressed();
+  }
+
+  void _onTapCancel() => _controller.reverse();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: _onTapDown,
+      onTapUp: _onTapUp,
+      onTapCancel: _onTapCancel,
+      child: ScaleTransition(scale: _scale, child: widget.child),
+    );
+  }
+}
+
+// --- SKELETON LOADER ---
+class SkeletonLoader extends StatefulWidget {
+  final double width;
+  final double height;
+  final double borderRadius;
+  const SkeletonLoader(
+      {super.key,
+      required this.width,
+      required this.height,
+      this.borderRadius = 8});
+
+  @override
+  State<SkeletonLoader> createState() => _SkeletonLoaderState();
+}
+
+class _SkeletonLoaderState extends State<SkeletonLoader>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1500))
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              gradient: LinearGradient(
+                  colors: [
+                    Colors.grey.shade200,
+                    Colors.grey.shade100,
+                    Colors.grey.shade200
+                  ],
+                  stops: const [
+                    0.1,
+                    0.5,
+                    0.9
+                  ],
+                  begin: Alignment(-1.0 + (_controller.value * 2), 0),
+                  end: Alignment(1.0 + (_controller.value * 2), 0))),
+        );
+      },
     );
   }
 }

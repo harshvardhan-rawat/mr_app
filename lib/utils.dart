@@ -2,9 +2,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-ImageProvider getUniversalImageProvider(String path) {
-  if (kIsWeb) return NetworkImage(path);
-  return FileImage(File(path));
+ImageProvider getUniversalImageProvider(String path,
+    {int? width, int? height}) {
+  ImageProvider provider;
+  if (kIsWeb) {
+    provider = NetworkImage(path);
+  } else {
+    provider = FileImage(File(path));
+  }
+
+  if (width != null || height != null) {
+    return ResizeImage(provider, width: width, height: height);
+  }
+  return provider;
 }
 
 Widget getUniversalImage(String path, {BoxFit fit = BoxFit.cover}) {

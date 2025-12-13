@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
 import 'package:provider/provider.dart';
 import '../../models/data_models.dart';
 import '../../providers/app_state.dart';
@@ -13,7 +14,6 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   String _filterType = "All";
-  String _searchQuery = "";
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +21,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final filteredItems = state.inventory.where((item) {
       final matchesType = _filterType == "All" || item.type == _filterType;
       final matchesSearch =
-          item.name.toLowerCase().contains(_searchQuery.toLowerCase());
+          item.name.toLowerCase().contains(state.searchQuery.toLowerCase());
       return matchesType && matchesSearch;
     }).toList();
 
@@ -31,110 +31,131 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: GlassActionButton(
+        icon: Icons.add,
+        label: "Add New Item",
+        color: Colors.indigo,
+        isSubtle: true, // Making it subtle/smaller
         onPressed: () => _showAddEditItemDialog(context, state),
-        label: const Text("Add New Item"),
-        icon: const Icon(Icons.add),
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(32, 10, 32, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                _buildSummaryStatCard("Total Items", "$totalItems",
-                    Icons.category_outlined, Colors.blue),
-                const SizedBox(width: 20),
-                _buildSummaryStatCard("Low Stock", "$lowStockCount",
-                    Icons.warning_amber_rounded, Colors.orange,
-                    isAlert: lowStockCount > 0),
-                const SizedBox(width: 20),
-                _buildSummaryStatCard("Total Stock", "$totalQuantity",
-                    Icons.numbers, Colors.purple),
-              ],
-            ),
-            const SizedBox(height: 32),
+            // 1. Summary Cards
             Row(
               children: [
                 Expanded(
+                  child: StaggeredItem(
+                      index: 0,
+                      child: CRMStatCard(
+                          title: "Total Items",
+                          value: "$totalItems",
+                          subtitle: "SKUs in Stock",
+                          icon: Icons.inventory_2_rounded,
+                          gradientColors: const [
+                            Color(0xFF4facfe),
+                            Color(0xFF00f2fe)
+                          ])),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: StaggeredItem(
+                      index: 1,
+                      child: CRMStatCard(
+                          title: "Low Stock",
+                          value: "$lowStockCount",
+                          subtitle: "Needs Reorder",
+                          icon: Icons.warning_amber_rounded,
+                          gradientColors: const [
+                            Color(0xFFff9a9e),
+                            Color(0xFFfecfef)
+                          ])),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: StaggeredItem(
+                      index: 2,
+                      child: CRMStatCard(
+                          title: "Total Qty",
+                          value: "$totalQuantity",
+                          subtitle: "Units Available",
+                          icon: Icons.numbers_rounded,
+                          gradientColors: const [
+                            Color(0xFF667eea),
+                            Color(0xFF764ba2)
+                          ])),
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
+
+            // 2. Search & Filter Bar (Glass Effect)
+            StaggeredItem(
+              index: 3,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: Container(
-                    height: 50,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(15),
+                      color: Colors.white.withOpacity(0.65),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.8)),
                       boxShadow: [
                         BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 5))
+                            color: Colors.blue.withOpacity(0.05),
+                            blurRadius: 30,
+                            offset: const Offset(0, 10))
                       ],
                     ),
-                    child: TextField(
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                      decoration: const InputDecoration(
-                        filled: false,
-                        border: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(vertical: 14),
-                        hintText: "Search inventory...",
-                        icon: Icon(Icons.search, color: Colors.grey),
-                      ),
+                    child: Row(
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Icon(Icons.filter_list_rounded,
+                              color: Color(0xFF5B58EB)),
+                        ),
+                        const Text("Filter: ",
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey)),
+                        const Spacer(),
+                        ...["All", "Tablet", "Syrup", "Injection"]
+                            .map((filter) {
+                          final isSelected = _filterType == filter;
+                          return GestureDetector(
+                            onTap: () => setState(() => _filterType = filter),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.indigo
+                                    : Colors.indigo.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                filter,
+                                style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.indigo.shade400,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 20),
-                Container(
-                  height: 50,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 5))
-                    ],
-                  ),
-                  child: Row(
-                    children: ["All", "Sample", "Gift", "Flyer"].map((filter) {
-                      final isSelected = _filterType == filter;
-                      return GestureDetector(
-                        onTap: () => setState(() => _filterType = filter),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 8),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected ? Colors.indigo : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            filter,
-                            style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : Colors.grey.shade600,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                fontSize: 13),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                )
-              ],
+              ),
             ),
             const SizedBox(height: 32),
             if (filteredItems.isEmpty)
@@ -169,62 +190,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 itemBuilder: (context, index) {
                   final item = filteredItems[index];
                   return StaggeredItem(
-                      index: index,
+                      index: index + 4,
                       child: _buildInventoryCard(context, state, item));
                 },
               ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSummaryStatCard(
-      String title, String value, IconData icon, Color color,
-      {bool isAlert = false}) {
-    return Expanded(
-      child: Container(
-        height: 100,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: isAlert
-              ? Border.all(color: Colors.red.withOpacity(0.3), width: 2)
-              : null,
-          boxShadow: [
-            BoxShadow(
-                color: color.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10))
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(value,
-                    style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: isAlert ? Colors.red : const Color(0xFF1A1F36))),
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                        fontWeight: FontWeight.w500)),
-              ],
-            )
           ],
         ),
       ),
@@ -238,167 +207,196 @@ class _InventoryScreenState extends State<InventoryScreen> {
     IconData typeIcon;
 
     switch (item.type) {
-      case 'Gift':
-        typeColor = Colors.purple;
-        typeIcon = Icons.card_giftcard;
+      case 'Tablet':
+        typeColor = Colors.blue;
+        typeIcon = Icons.tablet_mac;
         break;
-      case 'Flyer':
+      case 'Syrup':
         typeColor = Colors.orange;
-        typeIcon = Icons.article_outlined;
+        typeIcon = Icons.liquor;
+        break;
+      case 'Injection':
+        typeColor = Colors.redAccent;
+        typeIcon = Icons.vaccines;
+        break;
+      case 'Capsule':
+        typeColor = Colors.purple;
+        typeIcon = Icons.medication;
+        break;
+      case 'Gel':
+        typeColor = Colors.teal;
+        typeIcon = Icons.water_drop;
         break;
       default:
-        typeColor = Colors.blue;
-        typeIcon = Icons.medication_outlined;
+        typeColor = Colors.indigo;
+        typeIcon = Icons.medication_liquid;
         break;
     }
     final progress = (item.quantity / 100).clamp(0.0, 1.0);
 
     return HoverCard(
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 15,
-                offset: const Offset(0, 5))
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                      color: typeColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Icon(typeIcon, color: typeColor, size: 24),
-                ),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert, color: Colors.grey.shade400),
-                  onSelected: (val) {
-                    if (val == 'edit')
-                      _showAddEditItemDialog(context, state, item: item);
-                    if (val == 'delete') state.deleteInventoryItem(item.id);
-                  },
-                  itemBuilder: (c) => [
-                    const PopupMenuItem(
-                        value: 'edit',
-                        child: Row(children: [
-                          Icon(Icons.edit, size: 16, color: Colors.blue),
-                          SizedBox(width: 8),
-                          Text("Edit")
-                        ])),
-                    const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(children: [
-                          Icon(Icons.delete, size: 16, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text("Delete", style: TextStyle(color: Colors.red))
-                        ])),
-                  ],
-                )
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.7),
+              borderRadius: BorderRadius.circular(20),
+              border:
+                  Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withOpacity(0.03),
+                    blurRadius: 15,
+                    offset: const Offset(0, 5))
               ],
             ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(6)),
-                    child: Text(item.type.toUpperCase(),
-                        style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade600,
-                            letterSpacing: 0.5)),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1A1F36))),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text("Stock: ${item.quantity}",
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isLow ? Colors.red : Colors.green)),
-                    if (isLow)
-                      const Text("Low Stock",
-                          style: TextStyle(
-                              fontSize: 10,
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold)),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                              colors: [
+                                typeColor.withOpacity(0.2),
+                                typeColor.withOpacity(0.05)
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight),
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Icon(typeIcon, color: typeColor, size: 24),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: Icon(Icons.more_vert, color: Colors.grey.shade600),
+                      onSelected: (val) {
+                        if (val == 'edit')
+                          _showAddEditItemDialog(context, state, item: item);
+                        if (val == 'delete') state.deleteInventoryItem(item.id);
+                      },
+                      itemBuilder: (c) => [
+                        const PopupMenuItem(
+                            value: 'edit',
+                            child: Row(children: [
+                              Icon(Icons.edit, size: 16, color: Colors.blue),
+                              SizedBox(width: 8),
+                              Text("Edit")
+                            ])),
+                        const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(children: [
+                              Icon(Icons.delete, size: 16, color: Colors.red),
+                              SizedBox(width: 8),
+                              Text("Delete",
+                                  style: TextStyle(color: Colors.red))
+                            ])),
+                      ],
+                    )
                   ],
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 6,
-                    backgroundColor: Colors.grey.shade100,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                        isLow ? Colors.red : typeColor),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(6)),
+                        child: Text(item.type.toUpperCase(),
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey.shade700,
+                                letterSpacing: 0.5)),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF1A1F36))),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
+                const SizedBox(height: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildStockBtn(Icons.remove, () {
-                      if (item.quantity > 0)
-                        state.updateStock(item.id, item.quantity - 1);
-                    }),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => _showDispenseDialog(context, state, item),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade200),
-                              borderRadius: BorderRadius.circular(8)),
-                          child: const Text("Dispense",
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text("Stock: ${item.quantity}",
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isLow ? Colors.red : Colors.green)),
+                        if (isLow)
+                          const Text("Low Stock",
                               style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.indigo)),
-                        ),
+                                  fontSize: 10,
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 6,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                            isLow ? Colors.red : typeColor),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _buildStockBtn(Icons.add, () {
-                      state.updateStock(item.id, item.quantity + 1);
-                    }),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        _buildStockBtn(Icons.remove, () {
+                          if (item.quantity > 0)
+                            state.updateStock(item.id, item.quantity - 1);
+                        }),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () =>
+                                _showDispenseDialog(context, state, item),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              height: 32,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                  border:
+                                      Border.all(color: Colors.grey.shade300),
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: const Text("Dispense",
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.indigo)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildStockBtn(Icons.add, () {
+                          state.updateStock(item.id, item.quantity + 1);
+                        }),
+                      ],
+                    )
                   ],
                 )
               ],
-            )
-          ],
+            ),
+          ),
         ),
       ),
     );
@@ -425,7 +423,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final nameCtrl = TextEditingController(text: isEdit ? item.name : "");
     final qtyCtrl =
         TextEditingController(text: isEdit ? item.quantity.toString() : "0");
-    String type = isEdit ? item.type : 'Sample';
+    String type = isEdit ? item.type : 'Tablet';
 
     showDialog(
         context: context,
@@ -451,7 +449,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       decoration: const InputDecoration(
                           labelText: "Type",
                           prefixIcon: Icon(Icons.category_outlined)),
-                      items: ['Sample', 'Gift', 'Flyer']
+                      items: ['Tablet', 'Syrup', 'Capsule', 'Injection', 'Gel']
                           .map(
                               (t) => DropdownMenuItem(value: t, child: Text(t)))
                           .toList(),
@@ -484,30 +482,87 @@ class _InventoryScreenState extends State<InventoryScreen> {
   void _showDispenseDialog(
       BuildContext context, AppState state, InventoryItem item) {
     final qtyCtrl = TextEditingController(text: "1");
+    // Sort doctors alphabetically
+    final allDoctors = state.categories.expand((c) => c.doctors).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    Doctor? selectedDoctor = allDoctors.isNotEmpty ? allDoctors.first : null;
+
     showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-              title: Text("Dispense ${item.name}"),
-              content: TextField(
-                  controller: qtyCtrl,
-                  decoration: const InputDecoration(
-                      labelText: "Quantity to Dispense", suffixText: "units"),
-                  keyboardType: TextInputType.number,
-                  autofocus: true),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text("Cancel")),
-                ElevatedButton(
-                    onPressed: () {
-                      int q = int.tryParse(qtyCtrl.text) ?? 0;
-                      if (q > 0 && q <= item.quantity) {
-                        state.updateStock(item.id, item.quantity - q);
-                        Navigator.pop(ctx);
-                      }
-                    },
-                    child: const Text("Dispense"))
-              ],
-            ));
+        builder: (ctx) => StatefulBuilder(
+            builder: (context, setState) => AlertDialog(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Dispense ${item.name}"),
+                      Text("Current stock: ${item.quantity}",
+                          style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Doctor Selector
+                      DropdownButtonFormField<Doctor>(
+                          value: selectedDoctor,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                              labelText: "Assign to Doctor (Optional)",
+                              prefixIcon: Icon(Icons.person_outline),
+                              border: OutlineInputBorder()),
+                          items: allDoctors
+                              .map((d) => DropdownMenuItem(
+                                    value: d,
+                                    child: Text(d.name,
+                                        overflow: TextOverflow.ellipsis),
+                                  ))
+                              .toList(),
+                          onChanged: (d) => setState(() => selectedDoctor = d)),
+                      const SizedBox(height: 16),
+                      TextField(
+                          controller: qtyCtrl,
+                          decoration: const InputDecoration(
+                              labelText: "Quantity",
+                              suffixText: "units",
+                              prefixIcon: Icon(Icons.shopping_bag_outlined),
+                              border: OutlineInputBorder()),
+                          keyboardType: TextInputType.number,
+                          autofocus: true),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text("Cancel")),
+                    ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF5B58EB),
+                            foregroundColor: Colors.white),
+                        onPressed: () {
+                          int q = int.tryParse(qtyCtrl.text) ?? 0;
+                          if (q > 0 && q <= item.quantity) {
+                            state.updateStock(item.id, item.quantity - q);
+
+                            // Optional: Log this as a "Visit Report" automatically?
+                            // For now we just deduct stock.
+                            if (selectedDoctor != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                  content: Text(
+                                      "Dispensed $q ${item.name} to ${selectedDoctor!.name}")));
+                            }
+
+                            Navigator.pop(ctx);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        "Invalid quantity! check stock.")));
+                          }
+                        },
+                        icon: const Icon(Icons.check),
+                        label: const Text("Confirm Dispense"))
+                  ],
+                )));
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -19,7 +20,8 @@ class DoctorProfileScreen extends StatefulWidget {
   State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
 }
 
-class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
+class _DoctorProfileScreenState extends State<DoctorProfileScreen>
+    with SingleTickerProviderStateMixin {
   void _showEditDoctorDialog(
       BuildContext context, AppState state, Doctor doc) async {
     final nameCtrl = TextEditingController(text: doc.name);
@@ -47,16 +49,33 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             setState(() => tempImagePath = image.path);
                           }
                         },
-                        child: CircleAvatar(
-                          radius: 40,
-                          backgroundColor: Colors.grey.shade200,
-                          backgroundImage: tempImagePath != null
-                              ? getUniversalImageProvider(tempImagePath!)
-                              : null,
-                          child: tempImagePath == null
-                              ? const Icon(Icons.add_a_photo,
-                                  color: Colors.grey, size: 24)
-                              : null,
+                        child: Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            CircleAvatar(
+                              radius: 40,
+                              backgroundColor: Colors.grey.shade200,
+                              backgroundImage: tempImagePath != null
+                                  ? getUniversalImageProvider(tempImagePath!)
+                                  : null,
+                              child: tempImagePath == null
+                                  ? const Icon(Icons.add_a_photo,
+                                      color: Colors.grey, size: 24)
+                                  : null,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(
+                                  color: Color(0xFF5B58EB),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                        color: Colors.black26, blurRadius: 4)
+                                  ]),
+                              child: const Icon(Icons.edit,
+                                  color: Colors.white, size: 16),
+                            )
+                          ],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -138,9 +157,25 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
             }));
   }
 
+// ... Inside State class
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     var state = context.watch<AppState>();
+    // ... (rest of data fetching logic) ...
     Category currentCat;
     Doctor currentDoc;
     try {
@@ -155,21 +190,26 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       backgroundColor: Colors.white,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.white.withOpacity(0.2),
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
-            side: BorderSide(color: Colors.white.withOpacity(0.4))),
-        icon: const Icon(Icons.create_new_folder_rounded, color: Colors.white),
-        label: const Text("New Folder",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-        onPressed: () => showInputDialog(
-            context,
-            "Visual Aid Name",
-            (val) =>
-                state.addVisualAid(widget.category.id, widget.doctor.id, val)),
+      floatingActionButton: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, child) {
+          return _tabController.index == 0
+              ? StaggeredItem(
+                  index: 2,
+                  child: GlassActionButton(
+                    icon: Icons.create_new_folder_rounded,
+                    label: "New Folder",
+                    onPressed: () => showInputDialog(
+                        context,
+                        "Visual Aid Name",
+                        (val) => state.addVisualAid(
+                            widget.category.id, widget.doctor.id, val)),
+                  ),
+                )
+              : const SizedBox();
+        },
       ),
+// ... body follows ...
       body: Stack(
         children: [
           // 1. BACKGROUND
@@ -180,175 +220,489 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
             child: Column(
               children: [
                 // HEADER
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                      child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.6),
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                                color: Colors.white.withOpacity(0.6)),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 10))
-                            ]),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                IconButton(
-                                    icon: const Icon(
-                                        Icons.arrow_back_ios_new_rounded,
-                                        color: Color(0xFF1A1F36)),
-                                    onPressed: () => Navigator.pop(context)),
-                                Row(
-                                  children: [
-                                    _buildGlassIconButton(
-                                        Icons.phone,
-                                        Colors.green.shade700,
-                                        () => currentDoc.phone.isNotEmpty
-                                            ? launchUrl(Uri.parse(
-                                                "tel:${currentDoc.phone}"))
-                                            : null),
-                                    const SizedBox(width: 8),
-                                    _buildGlassIconButton(
-                                        Icons.mail,
-                                        Colors.blue.shade700,
-                                        () => currentDoc.email.isNotEmpty
-                                            ? launchUrl(Uri.parse(
-                                                "mailto:${currentDoc.email}"))
-                                            : null),
-                                    const SizedBox(width: 8),
-                                    _buildGlassIconButton(
-                                        Icons.edit,
-                                        const Color(0xFF1A1F36),
-                                        () => _showEditDoctorDialog(
-                                            context, state, currentDoc)),
-                                  ],
-                                )
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                            Row(
-                              children: [
-                                Hero(
-                                  tag: "avatar_${currentDoc.id}",
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                            color:
-                                                Colors.white.withOpacity(0.8),
-                                            width: 2),
-                                        boxShadow: [
-                                          BoxShadow(
+                StaggeredItem(
+                  index: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.55),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                  color: Colors.white.withOpacity(0.6),
+                                  width: 1.5),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: const Color(0xFF5B58EB)
+                                        .withOpacity(0.1),
+                                    blurRadius: 40,
+                                    offset: const Offset(0, 15))
+                              ]),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  IconButton(
+                                      icon: const Icon(
+                                          Icons.arrow_back_ios_new_rounded,
+                                          color: Color(0xFF1A1F36)),
+                                      onPressed: () => Navigator.pop(context)),
+                                  Row(
+                                    children: [
+                                      _buildGlassIconButton(
+                                          Icons.phone,
+                                          Colors.green.shade700,
+                                          () => currentDoc.phone.isNotEmpty
+                                              ? launchUrl(Uri.parse(
+                                                  "tel:${currentDoc.phone}"))
+                                              : null),
+                                      const SizedBox(width: 8),
+                                      _buildGlassIconButton(
+                                          Icons.mail,
+                                          Colors.blue.shade700,
+                                          () => currentDoc.email.isNotEmpty
+                                              ? launchUrl(Uri.parse(
+                                                  "mailto:${currentDoc.email}"))
+                                              : null),
+                                      const SizedBox(width: 8),
+                                      _buildGlassIconButton(
+                                          Icons.edit,
+                                          const Color(0xFF1A1F36),
+                                          () => _showEditDoctorDialog(
+                                              context, state, currentDoc)),
+                                    ],
+                                  )
+                                ],
+                              ),
+                              const SizedBox(height: 20),
+                              Row(
+                                children: [
+                                  Hero(
+                                    tag: "avatar_${currentDoc.id}",
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
                                               color:
-                                                  Colors.black.withOpacity(0.1),
-                                              blurRadius: 15)
-                                        ]),
-                                    child: CircleAvatar(
-                                      radius: 36,
-                                      backgroundColor: Colors.blue.shade50,
-                                      backgroundImage:
-                                          currentDoc.imagePath != null
-                                              ? getUniversalImageProvider(
-                                                  currentDoc.imagePath!)
-                                              : null,
-                                      child: currentDoc.imagePath == null
-                                          ? Text(
-                                              currentDoc.name.substring(0, 1),
-                                              style: const TextStyle(
-                                                  fontSize: 28,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.blue))
-                                          : null,
+                                                  Colors.white.withOpacity(0.8),
+                                              width: 2),
+                                          boxShadow: [
+                                            BoxShadow(
+                                                color: Colors.black
+                                                    .withOpacity(0.1),
+                                                blurRadius: 15)
+                                          ]),
+                                      child: CircleAvatar(
+                                        radius: 36,
+                                        backgroundColor: Colors.blue.shade50,
+                                        backgroundImage:
+                                            currentDoc.imagePath != null
+                                                ? getUniversalImageProvider(
+                                                    currentDoc.imagePath!)
+                                                : null,
+                                        child: currentDoc.imagePath == null
+                                            ? Text(
+                                                currentDoc.name.substring(0, 1),
+                                                style: const TextStyle(
+                                                    fontSize: 28,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Colors.blue))
+                                            : null,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 20),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(currentDoc.name,
-                                          style: const TextStyle(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF1A1F36),
-                                              letterSpacing: -0.5),
-                                          overflow: TextOverflow.ellipsis),
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Icon(Icons.business_rounded,
-                                              size: 14,
-                                              color: Colors.grey.shade600),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                              child: Text(
-                                            currentDoc.hospital.isNotEmpty
-                                                ? currentDoc.hospital
-                                                : "Hospital not set",
-                                            style: TextStyle(
-                                                color: Colors.grey.shade800,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w500),
-                                            overflow: TextOverflow.ellipsis,
-                                          )),
-                                        ],
-                                      ),
-                                      if (currentDoc.address.isNotEmpty)
-                                        Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 4.0),
-                                          child: Row(
-                                            children: [
-                                              Icon(Icons.location_on_rounded,
-                                                  size: 14,
-                                                  color: Colors.grey.shade600),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                  child: Text(
-                                                      currentDoc.address,
-                                                      style: TextStyle(
-                                                          color: Colors
-                                                              .grey.shade700,
-                                                          fontSize: 12),
-                                                      overflow: TextOverflow
-                                                          .ellipsis)),
-                                            ],
-                                          ),
+                                  const SizedBox(width: 20),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(currentDoc.name,
+                                            style: const TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF1A1F36),
+                                                letterSpacing: -0.5),
+                                            overflow: TextOverflow.ellipsis),
+                                        const SizedBox(height: 6),
+                                        Row(
+                                          children: [
+                                            Icon(Icons.business_rounded,
+                                                size: 14,
+                                                color: Colors.grey.shade800),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                                child: Text(
+                                              currentDoc.hospital.isNotEmpty
+                                                  ? currentDoc.hospital
+                                                  : "Hospital not set",
+                                              style: TextStyle(
+                                                  color: Colors.grey.shade900,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600),
+                                              overflow: TextOverflow.ellipsis,
+                                            )),
+                                          ],
                                         ),
-                                    ],
+                                        if (currentDoc.address.isNotEmpty)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4.0),
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.location_on_rounded,
+                                                    size: 14,
+                                                    color:
+                                                        Colors.grey.shade800),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                    child: Text(
+                                                        currentDoc.address,
+                                                        style: TextStyle(
+                                                            color: Colors
+                                                                .grey.shade900,
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w500),
+                                                        overflow: TextOverflow
+                                                            .ellipsis)),
+                                              ],
+                                            ),
+                                          ),
+                                        if (currentDoc.dob.isNotEmpty)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(top: 4.0),
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.cake_rounded,
+                                                    size: 14,
+                                                    color:
+                                                        Colors.pink.shade400),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                    child: Text(currentDoc.dob,
+                                                        style: TextStyle(
+                                                            color: Colors
+                                                                .grey.shade900,
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w500),
+                                                        overflow: TextOverflow
+                                                            .ellipsis)),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
 
-                // BODY CONTENT
+                // NEW: TAB BAR (Premium Segmented Style)
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.all(4),
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(27),
+                    border: Border.all(color: Colors.white.withOpacity(0.6)),
+                    boxShadow: [
+                      BoxShadow(
+                          color: const Color(0xFF5B58EB).withOpacity(0.1),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10))
+                    ],
+                  ),
+                  child: TabBar(
+                      controller: _tabController,
+                      indicator: BoxDecoration(
+                          gradient: const LinearGradient(colors: [
+                            Color(0xFF5B58EB),
+                            Color(0xFF6B68F0)
+                          ]), // Purple Gradient
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                                color: const Color(0xFF5B58EB).withOpacity(0.4),
+                                blurRadius: 12,
+                                offset: const Offset(0, 6))
+                          ]),
+                      labelColor: Colors.white,
+                      unselectedLabelColor: Colors.grey.shade800,
+                      labelStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          letterSpacing: 0.5),
+                      dividerColor: Colors.transparent,
+                      tabs: const [
+                        Tab(text: "Presentations"),
+                        Tab(text: "Timeline")
+                      ]),
+                ),
+
+                const SizedBox(height: 24),
+
+                // BODY CONTENT (TAB VIEW)
                 Expanded(
-                  child: _buildVisualAidsGrid(
-                      context, state, currentCat, currentDoc),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildVisualAidsGrid(
+                          context, state, currentCat, currentDoc),
+                      _buildTimelineTab(context, state, currentDoc),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineTab(BuildContext context, AppState state, Doctor doc) {
+    // 1. Gather Data (Reports & Appointments)
+    final reports =
+        state.reports.where((r) => r.doctorName == doc.name).toList();
+    final appointments =
+        state.appointments.where((a) => a.doctorName == doc.name).toList();
+
+    // 2. Create Timeline Events
+    List<Map<String, dynamic>> events = [];
+
+    for (var r in reports) {
+      events.add({
+        "type": "report",
+        "date": r.date,
+        "title": "Visit Completed",
+        "subtitle":
+            "Presented '${r.visualAidName}'\n${r.durationSeconds ~/ 60}m duration",
+        "icon": Icons.check_circle_rounded,
+        "color": Colors.green,
+        "detail": r.feedbackNotes
+      });
+    }
+
+    for (var a in appointments) {
+      events.add({
+        "type": "appointment",
+        "date": a.date,
+        "title": "Upcoming Visit",
+        "subtitle": "Detailed discussion schedule",
+        "icon": Icons.calendar_today_rounded,
+        "color": Colors.orange,
+        "detail": a.notes
+      });
+    }
+
+    // Sort: Latest first
+    events.sort(
+        (a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+
+    if (events.isEmpty) {
+      return Center(
+          child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.5),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white)),
+            child: Icon(Icons.history_toggle_off_rounded,
+                size: 40, color: Colors.grey.shade400),
+          ),
+          const SizedBox(height: 16),
+          Text("No interaction history found",
+              style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  shadows: [
+                    Shadow(
+                        color: Colors.white.withOpacity(0.8),
+                        blurRadius: 2,
+                        offset: const Offset(1, 1))
+                  ])),
+        ],
+      ));
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(events.length, (index) {
+            final event = events[index];
+            final date = event['date'] as DateTime;
+            final isLast = index == events.length - 1;
+
+            return Container(
+              width: 300, // Wider for better proportions
+              margin: const EdgeInsets.only(right: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. Date Label (Enhanced)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      DateFormat('MMM d').format(date).toUpperCase(),
+                      style: const TextStyle(
+                          color: Color(0xFF5B58EB),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 2. Connector Line & Dot (Enhanced)
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6), // Larger dot
+                        decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color:
+                                    (event['color'] as Color).withOpacity(0.5),
+                                width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: (event['color'] as Color)
+                                      .withOpacity(0.3),
+                                  blurRadius: 8)
+                            ]),
+                        child: Icon(event['icon'],
+                            size: 14, color: event['color']),
+                      ),
+                      Expanded(
+                        child: Container(
+                          height: 3, // Thicker line
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(1.5),
+                              gradient: LinearGradient(colors: [
+                                (event['color'] as Color).withOpacity(0.3),
+                                isLast
+                                    ? Colors.transparent
+                                    : Colors.grey.shade300
+                              ])),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 3. The Card (Glassmorphism + Depth)
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.85),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                              color: Colors.white.withOpacity(0.9), width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                                color:
+                                    const Color(0xFF5B58EB).withOpacity(0.08),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10)),
+                            BoxShadow(
+                                color: Colors.black.withOpacity(0.02),
+                                blurRadius: 5,
+                                offset: const Offset(0, 2))
+                          ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                                color:
+                                    (event['color'] as Color).withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              (event['type'] as String).toUpperCase(),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: event['color']),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(event['title'],
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                  height: 1.1,
+                                  color: Color(0xFF1A1F36))),
+                          const SizedBox(height: 8),
+                          Text(event['subtitle'],
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Colors.grey.shade700, // Darker text
+                                  fontSize: 14,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w500)),
+                          if ((event['detail'] as String).isNotEmpty) ...[
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border:
+                                      Border.all(color: Colors.grey.shade200)),
+                              child: Text("\"${event['detail']}\"",
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontStyle: FontStyle.italic,
+                                      color: Colors.grey.shade600)),
+                            )
+                          ] else
+                            const Spacer(), // Push content up
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -361,9 +715,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.4),
+            color: Colors.white.withOpacity(0.6),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.5))),
+            border: Border.all(color: Colors.white.withOpacity(0.7))),
         child: Icon(icon, color: color, size: 20),
       ),
     );
@@ -373,26 +727,29 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       BuildContext context, AppState state, Category cat, Doctor doc) {
     if (doc.visualAids.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-                padding: const EdgeInsets.all(30),
-                decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.4),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.5))),
-                child: Icon(Icons.folder_off_rounded,
-                    size: 50, color: Colors.grey.withOpacity(0.5))),
-            const SizedBox(height: 20),
-            Text("No presentations yet",
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade800)),
-            Text("Create a new folder to get started",
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
-          ],
+        child: StaggeredItem(
+          index: 1,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                  padding: const EdgeInsets.all(30),
+                  decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.4),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withOpacity(0.5))),
+                  child: Icon(Icons.folder_off_rounded,
+                      size: 50, color: Colors.grey.withOpacity(0.5))),
+              const SizedBox(height: 20),
+              Text("No presentations yet",
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade800)),
+              Text("Create a new folder to get started",
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+            ],
+          ),
         ),
       );
     }
@@ -407,7 +764,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
         itemBuilder: (context, index) {
           final aid = doc.visualAids[index];
           return StaggeredItem(
-            index: index,
+            index: index + 1,
             child: HoverCard(
               onTap: () => Navigator.push(
                   context,
@@ -415,16 +772,22 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       page: VisualAidDetailScreen(
                           category: cat, doctor: doc, visualAid: aid))),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(20),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: Colors.white.withOpacity(0.4)),
-                    ),
+                        color: Colors.white.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: Colors.white.withOpacity(0.6), width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withOpacity(0.03),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4))
+                        ]),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

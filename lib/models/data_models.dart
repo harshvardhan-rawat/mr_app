@@ -6,6 +6,10 @@ class CallReport {
   final int durationSeconds;
   final double? latitude;
   final double? longitude;
+  final int rating; // 0-5
+  final bool promisedPrescription;
+  final String feedbackNotes;
+
   CallReport(
       {required this.id,
       required this.doctorName,
@@ -13,7 +17,11 @@ class CallReport {
       required this.date,
       required this.durationSeconds,
       this.latitude,
-      this.longitude});
+      this.longitude,
+      this.rating = 0,
+      this.promisedPrescription = false,
+      this.feedbackNotes = ""});
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'doctorName': doctorName,
@@ -21,8 +29,12 @@ class CallReport {
         'date': date.toIso8601String(),
         'durationSeconds': durationSeconds,
         'latitude': latitude,
-        'longitude': longitude
+        'longitude': longitude,
+        'rating': rating,
+        'promisedPrescription': promisedPrescription,
+        'feedbackNotes': feedbackNotes
       };
+
   factory CallReport.fromJson(Map<String, dynamic> json) => CallReport(
       id: json['id'],
       doctorName: json['doctorName'],
@@ -30,7 +42,10 @@ class CallReport {
       date: DateTime.parse(json['date']),
       durationSeconds: json['durationSeconds'],
       latitude: json['latitude'],
-      longitude: json['longitude']);
+      longitude: json['longitude'],
+      rating: json['rating'] ?? 0,
+      promisedPrescription: json['promisedPrescription'] ?? false,
+      feedbackNotes: json['feedbackNotes'] ?? "");
 }
 
 class VisualAid {

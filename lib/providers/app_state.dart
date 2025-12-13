@@ -23,12 +23,15 @@ class AppState extends ChangeNotifier {
   String _searchQuery = "";
   bool _isLoadingData = true;
   String? _errorMessage;
+  // Theme Color (Default: Royal Purple)
+  Color _primaryColor = const Color(0xFF5B58EB);
 
   List<Category> get categories => _categories;
   List<CallReport> get reports => _reports;
   List<InventoryItem> get inventory => _inventory;
   List<Appointment> get appointments => _appointments;
   List<ExpenseItem> get expenses => _expenses;
+  Color get primaryColor => _primaryColor;
 
   String get companyName => _companyName;
   String get userName => _userName;
@@ -45,6 +48,11 @@ class AppState extends ChangeNotifier {
 
   void clearError() {
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  void setPrimaryColor(Color color) {
+    _primaryColor = color;
     notifyListeners();
   }
 
@@ -95,6 +103,7 @@ class AppState extends ChangeNotifier {
           jsonEncode(_appointments.map((a) => a.toJson()).toList()));
       await prefs.setString('mr_app_expenses',
           jsonEncode(_expenses.map((e) => e.toJson()).toList()));
+
       await prefs.setString('mr_company_name', _companyName);
       await prefs.setString('mr_user_name', _userName);
       await prefs.setString('mr_contact_email', _contactEmail);
@@ -150,23 +159,168 @@ class AppState extends ChangeNotifier {
       if (_categories.isNotEmpty) _selectedCategoryId = _categories.first.id;
 
       final String? encodedReports = prefs.getString('mr_app_reports');
+      // For Demo: Mix saved data with fresh dummy data if empty or just force valid dummy data
+      // To ensure chart looks good, we will ALWAYS inject some fresh dummy data for the last 7 days
+      List<CallReport> savedReports = [];
       if (encodedReports != null) {
-        _reports = (jsonDecode(encodedReports) as List)
+        savedReports = (jsonDecode(encodedReports) as List)
             .map((json) => CallReport.fromJson(json))
             .toList();
-        _reports.sort((a, b) => b.date.compareTo(a.date));
-      } else {
-        _reports = [
-          CallReport(
-              id: 'r1',
-              doctorName: 'Dr. Rakesh Sharma',
-              visualAidName: 'Knee Replacement',
-              date: DateTime.now().subtract(const Duration(days: 1)),
-              durationSeconds: 125,
-              latitude: 19.0760,
-              longitude: 72.8777)
-        ];
       }
+
+      // Generate Fresh Dummy Data
+      final now = DateTime.now();
+      final List<CallReport> dummyReports = [
+        // Today (3 reports)
+        CallReport(
+            id: 'd1',
+            doctorName: 'Dr. Rakesh Sharma',
+            visualAidName: 'Knee Replacement',
+            date: now.subtract(const Duration(hours: 2)),
+            durationSeconds: 300,
+            rating: 5,
+            latitude: 19.07,
+            longitude: 72.87),
+        CallReport(
+            id: 'd2',
+            doctorName: 'Dr. Anjali Gupta',
+            visualAidName: 'Antibiotics',
+            date: now.subtract(const Duration(hours: 5)),
+            durationSeconds: 120,
+            rating: 4,
+            latitude: 19.08,
+            longitude: 72.88),
+        CallReport(
+            id: 'd3',
+            doctorName: 'Dr. Mahesh Kumar',
+            visualAidName: 'Heart Health',
+            date: now.subtract(const Duration(hours: 1)),
+            durationSeconds: 450,
+            rating: 5,
+            latitude: 19.06,
+            longitude: 72.89),
+        // Yesterday (2 reports)
+        CallReport(
+            id: 'd4',
+            doctorName: 'Dr. Neha Singh',
+            visualAidName: 'Pain Management',
+            date: now.subtract(const Duration(days: 1, hours: 3)),
+            durationSeconds: 240,
+            rating: 4,
+            latitude: 19.05,
+            longitude: 72.86),
+        CallReport(
+            id: 'd5',
+            doctorName: 'Dr. Rakesh Sharma',
+            visualAidName: 'Post-Op',
+            date: now.subtract(const Duration(days: 1, hours: 6)),
+            durationSeconds: 180,
+            rating: 3,
+            latitude: 19.07,
+            longitude: 72.87),
+        // 2 Days Ago (4 reports)
+        CallReport(
+            id: 'd6',
+            doctorName: 'Dr. Anjali Gupta',
+            visualAidName: 'Pediatric Care',
+            date: now.subtract(const Duration(days: 2, hours: 2)),
+            durationSeconds: 320,
+            rating: 5,
+            latitude: 19.08,
+            longitude: 72.88),
+        CallReport(
+            id: 'd7',
+            doctorName: 'Dr. Mahesh Kumar',
+            visualAidName: 'Cardio Support',
+            date: now.subtract(const Duration(days: 2, hours: 4)),
+            durationSeconds: 200,
+            rating: 4,
+            latitude: 19.06,
+            longitude: 72.89),
+        CallReport(
+            id: 'd8',
+            doctorName: 'Dr. Suresh Patil',
+            visualAidName: 'General Checkup',
+            date: now.subtract(const Duration(days: 2, hours: 5)),
+            durationSeconds: 150,
+            rating: 3,
+            latitude: 19.04,
+            longitude: 72.90),
+        CallReport(
+            id: 'd9',
+            doctorName: 'Dr. Rakesh Sharma',
+            visualAidName: 'Follow Up',
+            date: now.subtract(const Duration(days: 2, hours: 1)),
+            durationSeconds: 100,
+            rating: 5,
+            latitude: 19.07,
+            longitude: 72.87),
+        // 3 Days Ago (1 report)
+        CallReport(
+            id: 'd10',
+            doctorName: 'Dr. Neha Singh',
+            visualAidName: 'Supplements',
+            date: now.subtract(const Duration(days: 3, hours: 2)),
+            durationSeconds: 400,
+            rating: 5,
+            latitude: 19.05,
+            longitude: 72.86),
+        // 4 Days Ago (0 reports)
+        // 5 Days Ago (3 reports)
+        CallReport(
+            id: 'd11',
+            doctorName: 'Dr. Mahesh Kumar',
+            visualAidName: 'BP Monitor',
+            date: now.subtract(const Duration(days: 5, hours: 3)),
+            durationSeconds: 280,
+            rating: 4,
+            latitude: 19.06,
+            longitude: 72.89),
+        CallReport(
+            id: 'd12',
+            doctorName: 'Dr. Anjali Gupta',
+            visualAidName: 'Vaccination',
+            date: now.subtract(const Duration(days: 5, hours: 5)),
+            durationSeconds: 190,
+            rating: 4,
+            latitude: 19.08,
+            longitude: 72.88),
+        CallReport(
+            id: 'd13',
+            doctorName: 'Dr. Rakesh Sharma',
+            visualAidName: 'Surgery Prep',
+            date: now.subtract(const Duration(days: 5, hours: 1)),
+            durationSeconds: 600,
+            rating: 5,
+            latitude: 19.07,
+            longitude: 72.87),
+        // 6 Days Ago (2 reports)
+        CallReport(
+            id: 'd14',
+            doctorName: 'Dr. Suresh Patil',
+            visualAidName: 'Ortho Check',
+            date: now.subtract(const Duration(days: 6, hours: 2)),
+            durationSeconds: 220,
+            rating: 3,
+            latitude: 19.04,
+            longitude: 72.90),
+        CallReport(
+            id: 'd15',
+            doctorName: 'Dr. Neha Singh',
+            visualAidName: 'Consultation',
+            date: now.subtract(const Duration(days: 6, hours: 4)),
+            durationSeconds: 300,
+            rating: 4,
+            latitude: 19.05,
+            longitude: 72.86),
+      ];
+
+      // Combine and Sort
+      _reports = [...savedReports, ...dummyReports];
+      // Deduplicate by ID just in case
+      final ids = <String>{};
+      _reports.retainWhere((x) => ids.add(x.id));
+      _reports.sort((a, b) => b.date.compareTo(a.date));
 
       final String? encodedInv = prefs.getString('mr_app_inventory');
       if (encodedInv != null) {
@@ -177,11 +331,28 @@ class AppState extends ChangeNotifier {
         _inventory = [
           InventoryItem(
               id: 'i1',
-              name: 'Paracetamol 500mg',
-              quantity: 50,
-              type: 'Sample'),
+              name: 'Amoxicillin 500mg',
+              quantity: 120,
+              type: 'Tablet'),
           InventoryItem(
-              id: 'i2', name: 'Heart Model 3D', quantity: 5, type: 'Gift'),
+              id: 'i2', name: 'Cough Syrup 100ml', quantity: 45, type: 'Syrup'),
+          InventoryItem(
+              id: 'i3',
+              name: 'Azithromycin 250mg',
+              quantity: 60,
+              type: 'Tablet'),
+          InventoryItem(
+              id: 'i4',
+              name: 'Multivitamin Caps',
+              quantity: 200,
+              type: 'Capsule'),
+          InventoryItem(
+              id: 'i5', name: 'Pain Relief Gel', quantity: 30, type: 'Gel'),
+          InventoryItem(
+              id: 'i6',
+              name: 'Paracetamol Inj.',
+              quantity: 15,
+              type: 'Injection'),
         ];
       }
 
@@ -191,6 +362,22 @@ class AppState extends ChangeNotifier {
             .map((json) => Appointment.fromJson(json))
             .toList();
         _appointments.sort((a, b) => a.date.compareTo(b.date));
+      } else {
+        // Dummy Appointments
+        _appointments = [
+          Appointment(
+              id: 'a1',
+              doctorId: 'd1',
+              doctorName: 'Dr. Rakesh Sharma',
+              date: DateTime.now().add(const Duration(hours: 4)),
+              notes: 'Follow up on samples'),
+          Appointment(
+              id: 'a2',
+              doctorId: 'd2',
+              doctorName: 'Dr. Anjali Gupta',
+              date: DateTime.now().add(const Duration(days: 1, hours: 10)),
+              notes: 'New product demo'),
+        ];
       }
 
       final String? encodedExp = prefs.getString('mr_app_expenses');
@@ -199,6 +386,21 @@ class AppState extends ChangeNotifier {
             .map((json) => ExpenseItem.fromJson(json))
             .toList();
         _expenses.sort((a, b) => b.date.compareTo(a.date));
+      } else {
+        _expenses = [
+          ExpenseItem(
+              id: 'e1',
+              category: 'Travel',
+              amount: 450,
+              date: DateTime.now(),
+              notes: 'Cab to Apollo Hospital'),
+          ExpenseItem(
+              id: 'e2',
+              category: 'Food',
+              amount: 200,
+              date: DateTime.now().subtract(const Duration(days: 1)),
+              notes: 'Lunch with Dr. Gupta'),
+        ];
       }
 
       _companyName = prefs.getString('mr_company_name') ?? "Visual Pro";
@@ -208,11 +410,48 @@ class AppState extends ChangeNotifier {
       _contactPhone = prefs.getString('mr_contact_phone') ?? "+91 98765 43210";
       _location = prefs.getString('mr_location') ?? "Mumbai, India";
       _companyLogoPath = prefs.getString('mr_company_logo');
+
+      // Inject Demo Images
+      _fixDemoImages();
     } catch (e) {
       _setError("Failed to load data: $e");
     } finally {
       _isLoadingData = false;
       notifyListeners();
+    }
+  }
+
+  void _fixDemoImages() {
+    // Rakesh Sharma
+    _assignImageToDoc("Dr. Rakesh Sharma",
+        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_male_portrait_1765376902654.png");
+    // Anjali Gupta
+    _assignImageToDoc("Dr. Anjali Gupta",
+        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_female_portrait_1765376920674.png");
+    // Mahesh Kumar
+    _assignImageToDoc("Dr. Mahesh Kumar",
+        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_male_portrait_2_1765376963234.png");
+  }
+
+  void _assignImageToDoc(String name, String path) {
+    for (var cat in _categories) {
+      for (var i = 0; i < cat.doctors.length; i++) {
+        if (cat.doctors[i].name == name && cat.doctors[i].imagePath == null) {
+          // Update doc
+          final old = cat.doctors[i];
+          cat.doctors[i] = Doctor(
+              id: old.id,
+              name: old.name,
+              hospital: old.hospital,
+              phone: old.phone,
+              email: old.email,
+              address: old.address,
+              dob: old.dob,
+              imagePath: path, // Set Image
+              visualAids: old.visualAids);
+          _saveData(); // Auto save
+        }
+      }
     }
   }
 
@@ -245,18 +484,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addReport(String doctorName, String visualAidName, int durationSeconds,
-      {double? lat, double? lng}) {
-    _reports.insert(
-        0,
-        CallReport(
-            id: DateTime.now().toString(),
-            doctorName: doctorName,
-            visualAidName: visualAidName,
-            date: DateTime.now(),
-            durationSeconds: durationSeconds,
-            latitude: lat,
-            longitude: lng));
+  void addReport(CallReport report) {
+    _reports.insert(0, report);
     _saveData();
     notifyListeners();
   }

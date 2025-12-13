@@ -26,10 +26,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    var state = context.watch<AppState>();
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'VisualPro CRM',
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.getTheme(state.primaryColor),
       home: const SplashScreen(),
     );
   }
