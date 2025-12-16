@@ -4,6 +4,7 @@ import '../widgets/common_widgets.dart';
 import '../utils.dart';
 import 'dashboard_screen.dart';
 import '../theme/app_colors.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -29,9 +30,10 @@ class _LoginScreenState extends State<LoginScreen> {
         _isLoading = false;
       });
       if (error == null) {
-        if (mounted)
+        if (mounted) {
           Navigator.pushReplacement(
               context, FadeRoute(page: const DashboardScreen()));
+        }
       } else {
         setState(() {
           _errorMessage = error;
@@ -87,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.textPrimary))),
                       const SizedBox(height: 8),
-                      StaggeredItem(
+                      const StaggeredItem(
                           index: 2,
                           child: Text("Enter your unique access code to begin.",
                               style: TextStyle(
@@ -112,16 +114,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                               border: Border.all(
                                                   color: Colors.red.shade200)),
                                           child: Row(children: [
-                                            Icon(Icons.error_outline,
+                                            const Icon(Icons.error_outline,
                                                 color: Colors.red),
-                                            SizedBox(width: 8),
+                                            const SizedBox(width: 8),
                                             Expanded(
                                                 child: Text(_errorMessage!,
                                                     style: TextStyle(
                                                         color: Colors
                                                             .red.shade800)))
                                           ])),
-                                      SizedBox(height: 20)
+                                      const SizedBox(height: 20)
                                     ],
                                     TextFormField(
                                         controller: _codeController,
@@ -150,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             boxShadow: [
                                               BoxShadow(
                                                   color: AppColors.primary
-                                                      .withOpacity(0.4),
+                                                      .withValues(alpha: 0.4),
                                                   blurRadius: 20,
                                                   offset: const Offset(0, 8))
                                             ]),
@@ -182,6 +184,49 @@ class _LoginScreenState extends State<LoginScreen> {
                                                             FontWeight.bold,
                                                         letterSpacing: 0.5))))
                                   ]))),
+                      const SizedBox(height: 30),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text("Need access credentials?",
+                                style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500)),
+                            InkWell(
+                              onTap: () => launchUrl(
+                                  Uri.parse("https://wa.me/919999999999"),
+                                  mode: LaunchMode.externalApplication),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                    color: const Color(0xFFE8F5E9),
+                                    borderRadius: BorderRadius.circular(20)),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.chat_bubble_outline,
+                                        size: 14, color: Color(0xFF2E7D32)),
+                                    SizedBox(width: 6),
+                                    Text("Contact Admin",
+                                        style: TextStyle(
+                                            color: Color(0xFF2E7D32),
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12))
+                                  ],
+                                ),
+                              ),
+                            )
+                          ],
+                        ),
+                      )
                     ],
                   ),
                 ),
@@ -247,7 +292,51 @@ class _LoginScreenState extends State<LoginScreen> {
                                         child: _isLoading
                                             ? const Text("Verifying...")
                                             : const Text("Unlock Dashboard"))
-                                  ])))
+                                  ]))),
+                      const SizedBox(height: 30),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text("Need access credentials?",
+                                style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500)),
+                            InkWell(
+                              onTap: () => launchUrl(
+                                  Uri.parse("https://wa.me/919999999999"),
+                                  mode: LaunchMode.externalApplication),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                    color: const Color(0xFFE8F5E9),
+                                    borderRadius: BorderRadius.circular(20)),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.chat_bubble_outline,
+                                        size: 14, color: Color(0xFF2E7D32)),
+                                    SizedBox(width: 6),
+                                    Text("Contact Admin",
+                                        style: TextStyle(
+                                            color: Color(0xFF2E7D32),
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12))
+                                  ],
+                                ),
+                              ),
+                            )
+                          ],
+                        ),
+                      )
                     ]))));
   }
 }
+

@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:image_picker/image_picker.dart';
+import '../../utils/image_helper.dart';
 import '../../models/data_models.dart';
 import '../../providers/app_state.dart';
 import '../../widgets/common_widgets.dart';
@@ -31,10 +31,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
     final addrCtrl = TextEditingController(text: doc.address);
     final dobCtrl = TextEditingController(text: doc.dob);
     String? tempImagePath = doc.imagePath;
+    bool isPicking = false;
 
     showDialog(
         context: context,
-        builder: (ctx) => StatefulBuilder(builder: (context, setState) {
+        builder: (ctx) => StatefulBuilder(builder: (context, setSt) {
               return AlertDialog(
                 title: const Text("Edit Doctor Details"),
                 content: SingleChildScrollView(
@@ -43,25 +44,51 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                     children: [
                       GestureDetector(
                         onTap: () async {
-                          final XFile? image = await ImagePicker()
-                              .pickImage(source: ImageSource.gallery);
-                          if (image != null) {
-                            setState(() => tempImagePath = image.path);
+                          if (isPicking) return;
+                          setSt(() => isPicking = true);
+                          try {
+                            // Use in-app image picker to avoid app being killed
+                            final String? imagePath =
+                                await ImageHelper.pickAndSaveImageWithContext(
+                              context,
+                              prefix: 'doctor_${doc.id}',
+                            );
+                            if (context.mounted && imagePath != null) {
+                              setSt(() => tempImagePath = imagePath);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content:
+                                          Text("Error picking image: $e")));
+                            }
+                          } finally {
+                            if (context.mounted) {
+                              setSt(() => isPicking = false);
+                            }
                           }
                         },
                         child: Stack(
                           alignment: Alignment.bottomRight,
                           children: [
-                            CircleAvatar(
-                              radius: 40,
-                              backgroundColor: Colors.grey.shade200,
-                              backgroundImage: tempImagePath != null
-                                  ? getUniversalImageProvider(tempImagePath!)
-                                  : null,
-                              child: tempImagePath == null
-                                  ? const Icon(Icons.add_a_photo,
-                                      color: Colors.grey, size: 24)
-                                  : null,
+                            Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                  color: Colors.grey.shade200,
+                                  shape: BoxShape.circle),
+                              child: isPicking
+                                  ? const CircularProgressIndicator()
+                                  : ClipOval(
+                                      child: tempImagePath != null
+                                          ? getUniversalImage(tempImagePath!,
+                                              fit: BoxFit.cover)
+                                          : const Center(
+                                              child: Icon(Icons.add_a_photo,
+                                                  color: Colors.grey,
+                                                  size: 24)),
+                                    ),
                             ),
                             Container(
                               padding: const EdgeInsets.all(4),
@@ -220,70 +247,48 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
             child: Column(
               children: [
                 // HEADER
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                              color: Color(0xFF1A1F36), size: 20),
+                          onPressed: () => Navigator.pop(context)),
+                    ],
+                  ),
+                ),
                 StaggeredItem(
                   index: 0,
                   child: Padding(
-                    padding: const EdgeInsets.all(16.0),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                        filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                         child: Container(
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.55),
+                              color: Colors.white.withValues(alpha: 0.55),
                               borderRadius: BorderRadius.circular(24),
                               border: Border.all(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   width: 1.5),
                               boxShadow: [
                                 BoxShadow(
                                     color: const Color(0xFF5B58EB)
-                                        .withOpacity(0.1),
+                                        .withValues(alpha: 0.1),
                                     blurRadius: 40,
                                     offset: const Offset(0, 15))
                               ]),
                           child: Column(
                             children: [
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  IconButton(
-                                      icon: const Icon(
-                                          Icons.arrow_back_ios_new_rounded,
-                                          color: Color(0xFF1A1F36)),
-                                      onPressed: () => Navigator.pop(context)),
-                                  Row(
-                                    children: [
-                                      _buildGlassIconButton(
-                                          Icons.phone,
-                                          Colors.green.shade700,
-                                          () => currentDoc.phone.isNotEmpty
-                                              ? launchUrl(Uri.parse(
-                                                  "tel:${currentDoc.phone}"))
-                                              : null),
-                                      const SizedBox(width: 8),
-                                      _buildGlassIconButton(
-                                          Icons.mail,
-                                          Colors.blue.shade700,
-                                          () => currentDoc.email.isNotEmpty
-                                              ? launchUrl(Uri.parse(
-                                                  "mailto:${currentDoc.email}"))
-                                              : null),
-                                      const SizedBox(width: 8),
-                                      _buildGlassIconButton(
-                                          Icons.edit,
-                                          const Color(0xFF1A1F36),
-                                          () => _showEditDoctorDialog(
-                                              context, state, currentDoc)),
-                                    ],
-                                  )
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Row(
-                                children: [
+                                  // Back Button Removed from here
                                   Hero(
                                     tag: "avatar_${currentDoc.id}",
                                     child: Container(
@@ -291,16 +296,16 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                           shape: BoxShape.circle,
                                           border: Border.all(
                                               color:
-                                                  Colors.white.withOpacity(0.8),
+                                                  Colors.white.withValues(alpha: 0.8),
                                               width: 2),
                                           boxShadow: [
                                             BoxShadow(
                                                 color: Colors.black
-                                                    .withOpacity(0.1),
+                                                    .withValues(alpha: 0.1),
                                                 blurRadius: 15)
                                           ]),
                                       child: CircleAvatar(
-                                        radius: 36,
+                                        radius: 32, // Slightly smaller
                                         backgroundColor: Colors.blue.shade50,
                                         backgroundImage:
                                             currentDoc.imagePath != null
@@ -311,27 +316,70 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                             ? Text(
                                                 currentDoc.name.substring(0, 1),
                                                 style: const TextStyle(
-                                                    fontSize: 28,
+                                                    fontSize: 24,
                                                     fontWeight: FontWeight.bold,
                                                     color: Colors.blue))
                                             : null,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 20),
+                                  const SizedBox(width: 16),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(currentDoc.name,
-                                            style: const TextStyle(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF1A1F36),
-                                                letterSpacing: -0.5),
-                                            overflow: TextOverflow.ellipsis),
-                                        const SizedBox(height: 6),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(currentDoc.name,
+                                                  style: const TextStyle(
+                                                      fontSize: 20,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: Color(0xFF1A1F36),
+                                                      letterSpacing: -0.5),
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis),
+                                            ),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                _buildGlassIconButton(
+                                                    Icons.phone,
+                                                    Colors.green.shade700,
+                                                    () => currentDoc
+                                                            .phone.isNotEmpty
+                                                        ? launchUrl(Uri.parse(
+                                                            "tel:${currentDoc.phone}"))
+                                                        : null),
+                                                const SizedBox(width: 8),
+                                                _buildGlassIconButton(
+                                                    Icons.mail,
+                                                    Colors.blue.shade700,
+                                                    () => currentDoc
+                                                            .email.isNotEmpty
+                                                        ? launchUrl(Uri.parse(
+                                                            "mailto:${currentDoc.email}"))
+                                                        : null),
+                                                const SizedBox(width: 8),
+                                                _buildGlassIconButton(
+                                                    Icons.edit_rounded,
+                                                    const Color(0xFF1A1F36),
+                                                    () => _showEditDoctorDialog(
+                                                        context,
+                                                        state,
+                                                        currentDoc)),
+                                              ],
+                                            )
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
                                         Row(
                                           children: [
                                             Icon(Icons.business_rounded,
@@ -345,7 +393,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                                   : "Hospital not set",
                                               style: TextStyle(
                                                   color: Colors.grey.shade900,
-                                                  fontSize: 14,
+                                                  fontSize: 13,
                                                   fontWeight: FontWeight.w600),
                                               overflow: TextOverflow.ellipsis,
                                             )),
@@ -421,18 +469,19 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                   padding: const EdgeInsets.all(4),
                   height: 54,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.4),
+                    color: Colors.white.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(27),
-                    border: Border.all(color: Colors.white.withOpacity(0.6)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
                     boxShadow: [
                       BoxShadow(
-                          color: const Color(0xFF5B58EB).withOpacity(0.1),
+                          color: const Color(0xFF5B58EB).withValues(alpha: 0.1),
                           blurRadius: 20,
                           offset: const Offset(0, 10))
                     ],
                   ),
                   child: TabBar(
                       controller: _tabController,
+                      indicatorSize: TabBarIndicatorSize.tab, // Fill the tab
                       indicator: BoxDecoration(
                           gradient: const LinearGradient(colors: [
                             Color(0xFF5B58EB),
@@ -441,7 +490,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                                color: const Color(0xFF5B58EB).withOpacity(0.4),
+                                color: const Color(0xFF5B58EB).withValues(alpha: 0.4),
                                 blurRadius: 12,
                                 offset: const Offset(0, 6))
                           ]),
@@ -526,7 +575,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white)),
             child: Icon(Icons.history_toggle_off_rounded,
@@ -540,7 +589,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                   fontWeight: FontWeight.w500,
                   shadows: [
                     Shadow(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         blurRadius: 2,
                         offset: const Offset(1, 1))
                   ])),
@@ -548,10 +597,16 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
       ));
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: IntrinsicHeight(
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+        },
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: List.generate(events.length, (index) {
@@ -565,14 +620,14 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Date Label (Enhanced)
+                  // 1. Date Label (Enhanced Contrast)
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
                     child: Text(
                       DateFormat('MMM d').format(date).toUpperCase(),
-                      style: const TextStyle(
-                          color: Color(0xFF5B58EB),
-                          fontSize: 12,
+                      style: TextStyle(
+                          color: Colors.indigo.shade900, // Darker color
+                          fontSize: 13,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.2),
                     ),
@@ -589,12 +644,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                             shape: BoxShape.circle,
                             border: Border.all(
                                 color:
-                                    (event['color'] as Color).withOpacity(0.5),
+                                    (event['color'] as Color).withValues(alpha: 0.5),
                                 width: 2),
                             boxShadow: [
                               BoxShadow(
                                   color: (event['color'] as Color)
-                                      .withOpacity(0.3),
+                                      .withValues(alpha: 0.3),
                                   blurRadius: 8)
                             ]),
                         child: Icon(event['icon'],
@@ -607,7 +662,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                           decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(1.5),
                               gradient: LinearGradient(colors: [
-                                (event['color'] as Color).withOpacity(0.3),
+                                (event['color'] as Color).withValues(alpha: 0.3),
                                 isLast
                                     ? Colors.transparent
                                     : Colors.grey.shade300
@@ -618,84 +673,83 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                   ),
                   const SizedBox(height: 16),
 
-                  // 3. The Card (Glassmorphism + Depth)
-                  Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.85),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                              color: Colors.white.withOpacity(0.9), width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                                color:
-                                    const Color(0xFF5B58EB).withOpacity(0.08),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10)),
-                            BoxShadow(
-                                color: Colors.black.withOpacity(0.02),
-                                blurRadius: 5,
-                                offset: const Offset(0, 2))
-                          ]),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                                color:
-                                    (event['color'] as Color).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(8)),
-                            child: Text(
-                              (event['type'] as String).toUpperCase(),
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                  color: event['color']),
-                            ),
+                  // 3. The Card (Reduced Height / Padding)
+                  Container(
+                    constraints:
+                        const BoxConstraints(minHeight: 180), // Flexible height
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.all(20), // Slightly reduced padding
+                    decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.9), width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                              color: const Color(0xFF5B58EB).withValues(alpha: 0.08),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10)),
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.02),
+                              blurRadius: 5,
+                              offset: const Offset(0, 2))
+                        ]),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min, // Wrap content
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                              color: (event['color'] as Color).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8)),
+                          child: Text(
+                            (event['type'] as String).toUpperCase(),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: event['color']),
                           ),
-                          const SizedBox(height: 16),
-                          Text(event['title'],
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 18,
-                                  height: 1.1,
-                                  color: Color(0xFF1A1F36))),
-                          const SizedBox(height: 8),
-                          Text(event['subtitle'],
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.grey.shade700, // Darker text
-                                  fontSize: 14,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w500)),
-                          if ((event['detail'] as String).isNotEmpty) ...[
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                  color: Colors.grey.shade50,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border:
-                                      Border.all(color: Colors.grey.shade200)),
-                              child: Text("\"${event['detail']}\"",
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 13,
-                                      fontStyle: FontStyle.italic,
-                                      color: Colors.grey.shade600)),
-                            )
-                          ] else
-                            const Spacer(), // Push content up
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(event['title'],
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                                height: 1.1,
+                                color: Color(0xFF1A1F36))),
+                        const SizedBox(height: 6),
+                        Text(event['subtitle'],
+                            maxLines: 10, // Increased maxLines
+                            style: TextStyle(
+                                color: Colors.grey.shade700, // Darker text
+                                fontSize: 13, // Slightly smaller
+                                height: 1.3,
+                                fontWeight: FontWeight.w500)),
+                        if ((event['detail'] as String).isNotEmpty) ...[
+                          const SizedBox(
+                              height: 16), // Use SizedBox instead of Spacer
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: Colors.grey.shade200)),
+                            child: Text("\"${event['detail']}\"",
+                                maxLines: 4, // Allow more lines
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontStyle: FontStyle.italic,
+                                    color: Colors.grey.shade600)),
+                          )
+                        ]
+                      ],
                     ),
                   ),
                 ],
@@ -715,9 +769,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.6),
+            color: Colors.white.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.7))),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.7))),
         child: Icon(icon, color: color, size: 20),
       ),
     );
@@ -735,11 +789,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
               Container(
                   padding: const EdgeInsets.all(30),
                   decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.4),
+                      color: Colors.white.withValues(alpha: 0.4),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withOpacity(0.5))),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.5))),
                   child: Icon(Icons.folder_off_rounded,
-                      size: 50, color: Colors.grey.withOpacity(0.5))),
+                      size: 50, color: Colors.grey.withValues(alpha: 0.5))),
               const SizedBox(height: 20),
               Text("No presentations yet",
                   style: TextStyle(
@@ -774,17 +828,17 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                            color: Colors.white.withOpacity(0.6), width: 1.5),
+                            color: Colors.white.withValues(alpha: 0.6), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                              color: Colors.black.withOpacity(0.03),
+                              color: Colors.black.withValues(alpha: 0.03),
                               blurRadius: 10,
                               offset: const Offset(0, 4))
                         ]),
@@ -797,7 +851,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                             Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                    color: Colors.blue.withOpacity(0.1),
+                                    color: Colors.blue.withValues(alpha: 0.1),
                                     shape: BoxShape.circle),
                                 child: const Icon(Icons.folder_special_rounded,
                                     color: Colors.amber, size: 20)),
@@ -805,8 +859,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                               icon: Icon(Icons.more_horiz_rounded,
                                   color: Colors.grey.shade600, size: 20),
                               onSelected: (val) {
-                                if (val == 'delete')
+                                if (val == 'delete') {
                                   state.removeVisualAid(cat.id, doc.id, aid.id);
+                                }
                               },
                               itemBuilder: (context) => [
                                 const PopupMenuItem(
@@ -846,3 +901,5 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
         });
   }
 }
+
+

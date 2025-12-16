@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';
 import '../models/data_models.dart';
+import '../utils/image_helper.dart';
 
 class AppState extends ChangeNotifier {
   List<Category> _categories = [];
@@ -17,7 +17,6 @@ class AppState extends ChangeNotifier {
   String _contactPhone = "+91 98765 43210";
   String _location = "Mumbai, India";
   String? _companyLogoPath;
-  final ImagePicker _picker = ImagePicker();
   String _currentView = 'dashboard';
   String? _selectedCategoryId;
   String _searchQuery = "";
@@ -61,8 +60,33 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Store recovered images from interrupted picks (when Android kills the app)
+  List<String> _recoveredImages = [];
+  List<String> get recoveredImages => _recoveredImages;
+  bool get hasRecoveredImages => _recoveredImages.isNotEmpty;
+
+  void clearRecoveredImages() {
+    _recoveredImages.clear();
+    notifyListeners();
+  }
+
   AppState() {
     _loadData();
+    _checkForLostImages();
+  }
+
+  /// Check for images that were lost when Android killed the app during picking
+  Future<void> _checkForLostImages() async {
+    try {
+      final List<String>? recovered = await ImageHelper.retrieveLostImages();
+      if (recovered != null && recovered.isNotEmpty) {
+        _recoveredImages = recovered;
+        debugPrint('AppState: Recovered ${recovered.length} lost images');
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('AppState._checkForLostImages error: $e');
+    }
   }
 
   void setView(String view) {
@@ -109,8 +133,9 @@ class AppState extends ChangeNotifier {
       await prefs.setString('mr_contact_email', _contactEmail);
       await prefs.setString('mr_contact_phone', _contactPhone);
       await prefs.setString('mr_location', _location);
-      if (_companyLogoPath != null)
+      if (_companyLogoPath != null) {
         await prefs.setString('mr_company_logo', _companyLogoPath!);
+      }
     } catch (e) {
       _setError("Failed to save data: $e");
     }
@@ -118,7 +143,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadData() async {
     try {
-      await Future.delayed(const Duration(seconds: 1));
+      // OPTIMIZED: Removed 1-second artificial delay
       final prefs = await SharedPreferences.getInstance();
 
       final String? encodedData = prefs.getString('mr_app_data');
@@ -422,45 +447,47 @@ class AppState extends ChangeNotifier {
   }
 
   void _fixDemoImages() {
-    // Rakesh Sharma
-    _assignImageToDoc("Dr. Rakesh Sharma",
-        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_male_portrait_1765376902654.png");
-    // Anjali Gupta
-    _assignImageToDoc("Dr. Anjali Gupta",
-        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_female_portrait_1765376920674.png");
-    // Mahesh Kumar
-    _assignImageToDoc("Dr. Mahesh Kumar",
-        "C:/Users/DELL/.gemini/antigravity/brain/85412bfa-e43f-471e-ab93-8924be87fd9c/doctor_male_portrait_2_1765376963234.png");
+    // Clear images to use default unique avatars
+    _assignImageToDoc("Dr. Rakesh Sharma", null);
+    _assignImageToDoc("Dr. Anjali Gupta", null);
+    _assignImageToDoc("Dr. Mahesh Kumar", null);
   }
 
-  void _assignImageToDoc(String name, String path) {
+  void _assignImageToDoc(String name, String? path) {
     for (var cat in _categories) {
       for (var i = 0; i < cat.doctors.length; i++) {
-        if (cat.doctors[i].name == name && cat.doctors[i].imagePath == null) {
-          // Update doc
+        // Overwrite if name matches, regardless of current value (to fix broken paths)
+        if (cat.doctors[i].name == name) {
           final old = cat.doctors[i];
-          cat.doctors[i] = Doctor(
-              id: old.id,
-              name: old.name,
-              hospital: old.hospital,
-              phone: old.phone,
-              email: old.email,
-              address: old.address,
-              dob: old.dob,
-              imagePath: path, // Set Image
-              visualAids: old.visualAids);
-          _saveData(); // Auto save
+          // Only update if it's different to avoid infinite save loops if referenced elsewhere
+          if (old.imagePath != path) {
+            cat.doctors[i] = Doctor(
+                id: old.id,
+                name: old.name,
+                hospital: old.hospital,
+                phone: old.phone,
+                email: old.email,
+                address: old.address,
+                dob: old.dob,
+                imagePath: path,
+                visualAids: old.visualAids);
+            _saveData();
+          }
         }
       }
     }
   }
 
   // --- CRUD OPERATIONS ---
-  Future<void> updateCompanyLogo() async {
+  Future<void> updateCompanyLogo(BuildContext context) async {
     try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-      if (image != null) {
-        _companyLogoPath = image.path;
+      // Use in-app image picker to avoid app being killed
+      final String? imagePath = await ImageHelper.pickAndSaveImageWithContext(
+        context,
+        prefix: 'company_logo',
+      );
+      if (imagePath != null) {
+        _companyLogoPath = imagePath;
         await _saveData();
         notifyListeners();
       }
@@ -505,8 +532,9 @@ class AppState extends ChangeNotifier {
 
   void removeCategory(String id) {
     _categories.removeWhere((cat) => cat.id == id);
-    if (_selectedCategoryId == id && _categories.isNotEmpty)
+    if (_selectedCategoryId == id && _categories.isNotEmpty) {
       _selectedCategoryId = _categories.first.id;
+    }
     _saveData();
     notifyListeners();
   }
@@ -618,20 +646,29 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> addSlide(
-      String categoryId, String doctorId, String visualAidId) async {
+  Future<void> addSlide(BuildContext context, String categoryId,
+      String doctorId, String visualAidId) async {
     try {
-      final List<XFile> images = await _picker.pickMultiImage();
-      if (images.isNotEmpty) {
+      // Use in-app image picker to avoid app being killed
+      final List<String> imagePaths =
+          await ImageHelper.pickMultipleAndSaveImagesWithContext(
+        context,
+        prefix: 'slide_$visualAidId',
+      );
+
+      if (imagePaths.isNotEmpty) {
         int catIndex = _categories.indexWhere((cat) => cat.id == categoryId);
         if (catIndex != -1) {
           Doctor doc =
               _categories[catIndex].doctors.firstWhere((d) => d.id == doctorId);
           VisualAid aid = doc.visualAids.firstWhere((v) => v.id == visualAidId);
-          for (var image in images) {
-            aid.slidePaths.add(image.path);
+
+          // Add slides one by one
+          for (var path in imagePaths) {
+            aid.slidePaths.add(path);
             aid.slideNames.add("Slide ${aid.slidePaths.length}");
           }
+
           await _saveData();
           notifyListeners();
         }
@@ -768,3 +805,4 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 }
+

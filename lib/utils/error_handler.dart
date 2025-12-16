@@ -41,3 +41,4 @@ class ErrorHandler {
     return error.toString().replaceAll("Exception: ", "");
   }
 }
+

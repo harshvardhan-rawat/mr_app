@@ -64,23 +64,11 @@ class CRMDashboard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. Header (Adaptive Height via ConstrainedBox)
+
+            // 2. Stat Cards Row (Fixed Responsive Height)
+            // 2. Stat Cards Row (Fixed Responsive Height)
             StaggeredItem(
               index: 0,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight: isCompactHeight
-                        ? 180
-                        : 220), // Reduce header max height on small screens
-                child: _buildWelcomeHeader(state, compact: isCompactHeight),
-              ),
-            ),
-
-            SizedBox(height: sectionGap),
-
-            // 2. Stat Cards Row (Fixed Responsive Height)
-            // 2. Stat Cards Row (Fixed Responsive Height)
-            StaggeredItem(
-              index: 1,
               child: SizedBox(
                 height: cardHeight,
                 child: Row(
@@ -109,7 +97,7 @@ class CRMDashboard extends StatelessWidget {
                   Expanded(
                     flex: 12,
                     child: StaggeredItem(
-                      index: 2,
+                      index: 1,
                       child: FrostedGlassCard(
                         padding: EdgeInsets.all(isCompactHeight ? 16 : 24),
                         child: Column(
@@ -145,16 +133,12 @@ class CRMDashboard extends StatelessWidget {
                                         // Build simpler date string for compact spaces if necessary
                                         final timeStr =
                                             "${appt.date.hour > 12 ? appt.date.hour - 12 : (appt.date.hour == 0 ? 12 : appt.date.hour)}:${appt.date.minute.toString().padLeft(2, '0')} ${appt.date.hour >= 12 ? 'PM' : 'AM'}";
-                                        return Container(
-                                            margin: const EdgeInsets.only(
-                                                bottom: 10),
-                                            child: _buildUpcomingCard(
-                                                appt.doctorName,
-                                                "${appt.date.day}/${appt.date.month} @ $timeStr • ${appt.notes}",
-                                                const Color(0xFFE3F2FD),
-                                                const Color(0xFF1976D2),
-                                                () =>
-                                                    state.setView('doctors')));
+                                        return _buildUpcomingCard(
+                                            appt.doctorName,
+                                            "${appt.date.day}/${appt.date.month} @ $timeStr • ${appt.notes}",
+                                            const Color(0xFFE3F2FD),
+                                            const Color(0xFF1976D2),
+                                            () => state.setView('doctors'));
                                       },
                                     ),
                             ),
@@ -170,7 +154,7 @@ class CRMDashboard extends StatelessWidget {
                   Expanded(
                     flex: 7,
                     child: StaggeredItem(
-                      index: 3,
+                      index: 2,
                       child: FrostedGlassCard(
                         padding: EdgeInsets.all(isCompactHeight ? 16 : 24),
                         child: Column(
@@ -243,12 +227,12 @@ class CRMDashboard extends StatelessWidget {
   Widget _buildUpcomingCard(
       String title, String time, Color bg, Color accent, VoidCallback? onTap) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-              color: Colors.blue.withOpacity(0.05),
+              color: Colors.blue.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4))
         ],
@@ -256,21 +240,22 @@ class CRMDashboard extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: onTap,
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.6),
+                    color: Colors.white.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withOpacity(0.4))),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.4))),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                           color: bg, borderRadius: BorderRadius.circular(12)),
                       child: Icon(Icons.event_note, color: accent, size: 18),
@@ -306,109 +291,6 @@ class CRMDashboard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildWelcomeHeader(AppState state, {bool compact = false}) {
-    final hour = DateTime.now().hour;
-    String greeting = "Good Morning";
-    if (hour >= 12 && hour < 17) greeting = "Good Afternoon";
-    if (hour >= 17) greeting = "Good Evening";
-
-    // Compact styles
-    final titleStyle = TextStyle(
-        color: Colors.white,
-        fontSize: compact ? 20 : 24,
-        fontWeight: FontWeight.bold);
-
-    // Hide logic for subtext if very compact (optional, but requested "compact")
-    // Use ternary to show simpler text if compact
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(compact ? 16 : 24),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
-              colors: [Color(0xFF5B58EB), Color(0xFF8B88F7)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight),
-          boxShadow: [
-            BoxShadow(
-                color: const Color(0xFF5B58EB).withOpacity(0.3),
-                blurRadius: 20,
-                offset: const Offset(0, 10))
-          ]),
-      child: Stack(
-        children: [
-          Positioned(
-              right: -20,
-              top: -20,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    shape: BoxShape.circle),
-              )),
-          Positioned(
-              left: -20,
-              bottom: -20,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
-                    shape: BoxShape.circle),
-              )),
-          Positioned(
-              left: 40,
-              top: -30,
-              child: Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    shape: BoxShape.circle),
-              )),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min, // Hug content
-            children: [
-              Text("$greeting, ${state.userName}", style: titleStyle),
-              SizedBox(height: compact ? 4 : 8),
-              // If compact, hide the long description or truncate it
-              if (!compact)
-                Text(
-                  "You have ${state.appointments.where((a) => a.date.day == DateTime.now().day).length} visits scheduled for today. Ready to crush your targets?",
-                  style: TextStyle(
-                      color: Colors.white.withOpacity(0.9), fontSize: 13),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              SizedBox(height: compact ? 8 : 20),
-              ElevatedButton.icon(
-                onPressed: () => state.setView('doctors'),
-                icon: Icon(Icons.play_arrow_rounded,
-                    color: const Color(0xFF5B58EB), size: compact ? 18 : 24),
-                label: Text("Start E-Visual Aid",
-                    style: TextStyle(
-                        color: const Color(0xFF5B58EB),
-                        fontWeight: FontWeight.bold,
-                        fontSize: compact ? 13 : 14)),
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: compact ? 16 : 20,
-                        vertical: compact ? 8 : 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12))),
-              )
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -453,7 +335,7 @@ class _GlassQuickActionButtonState extends State<GlassQuickActionButton> {
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF5B58EB)
-                    .withOpacity(_isHovered ? 0.2 : (_isPressed ? 0.1 : 0.05)),
+                    .withValues(alpha: _isHovered ? 0.2 : (_isPressed ? 0.1 : 0.05)),
                 blurRadius: _isHovered ? 15 : 10,
                 offset: _isPressed ? const Offset(0, 2) : const Offset(0, 4),
               )
@@ -462,15 +344,15 @@ class _GlassQuickActionButtonState extends State<GlassQuickActionButton> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.65),
+                  color: Colors.white.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                      color: Colors.white.withOpacity(0.6), width: 1.5),
+                      color: Colors.white.withValues(alpha: 0.6), width: 1.5),
                 ),
                 child: Row(
                   children: [
@@ -525,12 +407,12 @@ class WeeklyActivityChart extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
-            width: 16,
+            width: 18,
             backDrawRodData: BackgroundBarChartRodData(
               show: true,
               toY: (counts.values.reduce((a, b) => a > b ? a : b) + 5)
                   .toDouble(),
-              color: const Color(0xFF5B58EB).withOpacity(0.05),
+              color: const Color(0xFF5B58EB).withValues(alpha: 0.05),
             ),
             borderRadius: BorderRadius.circular(8))
       ]);
@@ -543,7 +425,7 @@ class WeeklyActivityChart extends StatelessWidget {
     return BarChart(
       BarChartData(
         barGroups: barGroups,
-        alignment: BarChartAlignment.spaceAround,
+        alignment: BarChartAlignment.spaceBetween,
         maxY: maxY,
         barTouchData: BarTouchData(
           enabled: true,
@@ -622,7 +504,7 @@ class WeeklyActivityChart extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: 5,
           getDrawingHorizontalLine: (value) => FlLine(
-            color: Colors.grey.withOpacity(0.1),
+            color: Colors.grey.withValues(alpha: 0.1),
             strokeWidth: 1,
           ),
         ),
@@ -631,3 +513,5 @@ class WeeklyActivityChart extends StatelessWidget {
     );
   }
 }
+
+

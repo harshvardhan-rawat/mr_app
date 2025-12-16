@@ -12,33 +12,8 @@ Future<void> showInputDialog(
             title: Text(title,
                 style:
                     const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-            content: TextField(
-                controller: controller,
-                autofocus: true,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color(0xFFF5F7FA),
-                  hintText: "Enter details...",
-                  hintStyle: TextStyle(color: Colors.grey.shade400),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide:
-                        const BorderSide(color: Color(0xFF5B58EB), width: 2),
-                  ),
-                )),
-            actionsPadding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            content: _DialogTextField(controller: controller),
+            actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
@@ -67,3 +42,71 @@ Future<void> showInputDialog(
             ],
           ));
 }
+
+class _DialogTextField extends StatefulWidget {
+  final TextEditingController controller;
+  const _DialogTextField({required this.controller});
+
+  @override
+  State<_DialogTextField> createState() => _DialogTextFieldState();
+}
+
+class _DialogTextFieldState extends State<_DialogTextField> {
+  late FocusNode _focusNode;
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode();
+    _focusNode.addListener(() {
+      setState(() {
+        _isFocused = _focusNode.hasFocus;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 64,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          color: const Color(0xFFF7F9FC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color:
+                  _isFocused ? const Color(0xFF5B58EB) : Colors.grey.shade300,
+              width: _isFocused ? 1.5 : 1.0)),
+      child: TextField(
+          controller: widget.controller,
+          focusNode: _focusNode,
+          autofocus: true,
+          maxLines: 1,
+          textAlignVertical: TextAlignVertical.center,
+          cursorColor: const Color(0xFF5B58EB),
+          style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              color: Color(0xFF1A1F36)),
+          decoration: InputDecoration(
+            isCollapsed: true,
+            border: InputBorder.none,
+            focusedBorder: InputBorder.none, // Ensure no inner border
+            enabledBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            hintText: "Enter details...",
+            hintStyle: TextStyle(color: Colors.grey.shade400),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          )),
+    );
+  }
+}
+

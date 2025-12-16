@@ -1,9 +1,9 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../providers/app_state.dart';
@@ -144,8 +144,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                           "Saved to Documents/$fileName")));
                             }
                           } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text("Error: $e")));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text("Error: $e")));
+                            }
                           }
                         },
                         icon: const Icon(Icons.description_rounded),
@@ -183,228 +185,316 @@ class _ReportsScreenState extends State<ReportsScreen> {
         extendBodyBehindAppBar: true,
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- Header ---
-
-                // --- Glass Chart Card ---
-                _buildGlassChartCard(chartData, state.reports.length),
-
-                const SizedBox(height: 24),
-
-                // --- Date & Export Header ---
-                Row(
-                  children: [
-                    const Text("Daily Visits",
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1A1F36))),
-                    const Spacer(),
-                    // Date Pill
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.6),
-                          borderRadius: BorderRadius.circular(30),
-                          border:
-                              Border.all(color: Colors.white.withOpacity(0.6))),
-                      child: Row(
-                        children: [
-                          InkWell(
-                            onTap: () => setState(() => _selectedDate =
-                                _selectedDate
-                                    .subtract(const Duration(days: 1))),
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: const BoxDecoration(
-                                  color: Colors.white, shape: BoxShape.circle),
-                              child: const Icon(Icons.chevron_left, size: 16),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                                _isSameDay(_selectedDate, DateTime.now())
-                                    ? "Today"
-                                    : DateFormat('MMM d').format(_selectedDate),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: Color(0xFF1A1F36))),
-                          ),
-                          InkWell(
-                            onTap: _isSameDay(_selectedDate, DateTime.now())
-                                ? null
-                                : () => setState(() => _selectedDate =
-                                    _selectedDate.add(const Duration(days: 1))),
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                  color:
-                                      _isSameDay(_selectedDate, DateTime.now())
-                                          ? Colors.grey.shade200
-                                          : Colors.white,
-                                  shape: BoxShape.circle),
-                              child: Icon(Icons.chevron_right,
-                                  size: 16,
-                                  color:
-                                      _isSameDay(_selectedDate, DateTime.now())
-                                          ? Colors.grey
-                                          : Colors.black),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Export Button
-                    ScaleTap(
-                      onPressed: () => _exportReports(context, state),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFF1A1F36),
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4))
-                            ]),
-                        child: const Icon(Icons.ios_share_rounded,
-                            color: Colors.white, size: 18),
-                      ),
-                    )
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                // --- List ---
-                if (dailyReports.isEmpty)
-                  Container(
-                    margin: const EdgeInsets.only(top: 20, bottom: 40),
-                    padding: const EdgeInsets.all(40),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.6),
-                        borderRadius: BorderRadius.circular(24),
-                        border:
-                            Border.all(color: Colors.white.withOpacity(0.6))),
-                    child: Column(
-                      children: [
-                        Icon(Icons.history_edu_rounded,
-                            size: 48,
-                            color: Colors.grey.shade400.withOpacity(0.5)),
-                        const SizedBox(height: 16),
-                        Text("No visits recorded",
-                            style: TextStyle(
-                                color: Colors.grey.shade500,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  )
-                else
-                  ListView.separated(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: dailyReports.length,
-                    separatorBuilder: (c, i) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final report = dailyReports[index];
-                      return _buildReportItem(report, index);
-                    },
-                  ),
-
-                const SizedBox(height: 80), // Bottom padding
-              ],
-            ),
-          ),
-        ));
-  }
-
-  /// Builds a frosted glass chart card with the new custom chart widget
-  Widget _buildGlassChartCard(List<int> values, int totalVisits) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.55),
-              borderRadius: BorderRadius.circular(24),
-              border:
-                  Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                    color: const Color(0xFF5B58EB).withOpacity(0.08),
-                    blurRadius: 40,
-                    offset: const Offset(0, 15))
-              ]),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: LayoutBuilder(builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 1000;
+            final margin = isCompact ? 20.0 : 32.0;
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(margin, 0, margin, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Total Engagement",
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.grey.shade500,
-                              letterSpacing: 0.5)),
-                      const SizedBox(height: 4),
-                      Row(
+                  // --- Header ---
+
+                  // --- Chart & Stats Row ---
+                  Builder(builder: (context) {
+                    double totalRating = 0;
+                    int ratedCount = 0;
+
+                    int totalDuration = 0;
+                    int visitCount = 0;
+
+                    final now = DateTime.now();
+
+                    for (var r in state.reports) {
+                      if (r.rating > 0) {
+                        totalRating += r.rating;
+                        ratedCount++;
+                      }
+                      if (_isSameDay(r.date, now)) {
+                        totalDuration += r.durationSeconds;
+                        visitCount++;
+                      }
+                    }
+                    double avgRating =
+                        ratedCount == 0 ? 0 : totalRating / ratedCount;
+
+                    // Avg Time Calculation
+                    double avgSeconds =
+                        visitCount == 0 ? 0 : totalDuration / visitCount;
+                    String avgTimeStr;
+                    if (avgSeconds < 60) {
+                      avgTimeStr = "${avgSeconds.toInt()}s";
+                    } else {
+                      avgTimeStr =
+                          "${(avgSeconds / 60).toInt()}m ${(avgSeconds % 60).toInt()}s";
+                    }
+
+                    // Target for progress bar: let's say 5 minutes (300s) is 100%
+                    double avgTimePercent = (avgSeconds / 300).clamp(0.0, 1.0);
+
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text("$totalVisits",
-                              style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFF1A1F36),
-                                  height: 1.0)),
-                          const SizedBox(width: 4),
-                          const Text("visits",
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF6B7280))),
+                          // 1. Weekly Chart Widget
+                          Expanded(
+                              flex: 2,
+                              child: _buildWeeklyChartCard(
+                                  chartData, state.reports.length)),
+                          const SizedBox(width: 16),
+                          // 2. Circular Stats Widget
+                          Expanded(
+                              flex: 1,
+                              child: _buildStatsCard(
+                                  avgTimeStr, avgTimePercent, avgRating)),
                         ],
+                      ),
+                    );
+                  }),
+
+                  const SizedBox(height: 12),
+
+                  // --- Date & Export Header ---
+                  Row(
+                    children: [
+                      const Text("Daily Visits",
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1A1F36))),
+                      const Spacer(),
+                      // Date Pill
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.6))),
+                        child: Row(
+                          children: [
+                            InkWell(
+                              onTap: () => setState(() => _selectedDate =
+                                  _selectedDate
+                                      .subtract(const Duration(days: 1))),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle),
+                                child: const Icon(Icons.chevron_left, size: 16),
+                              ),
+                            ),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(
+                                  _isSameDay(_selectedDate, DateTime.now())
+                                      ? "Today"
+                                      : DateFormat('MMM d')
+                                          .format(_selectedDate),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: Color(0xFF1A1F36))),
+                            ),
+                            InkWell(
+                              onTap: _isSameDay(_selectedDate, DateTime.now())
+                                  ? null
+                                  : () => setState(() => _selectedDate =
+                                      _selectedDate
+                                          .add(const Duration(days: 1))),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                    color: _isSameDay(
+                                            _selectedDate, DateTime.now())
+                                        ? Colors.grey.shade200
+                                        : Colors.white,
+                                    shape: BoxShape.circle),
+                                child: Icon(Icons.chevron_right,
+                                    size: 16,
+                                    color: _isSameDay(
+                                            _selectedDate, DateTime.now())
+                                        ? Colors.grey
+                                        : Colors.black),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Export Button
+                      ScaleTap(
+                        onPressed: () => _exportReports(context, state),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF1A1F36),
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4))
+                              ]),
+                          child: const Icon(Icons.ios_share_rounded,
+                              color: Colors.white, size: 18),
+                        ),
                       )
                     ],
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFE0E7FF),
-                        borderRadius: BorderRadius.circular(20)),
-                    child: const Text("Week",
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF4338CA))),
+
+                  const SizedBox(height: 8),
+
+                  // --- List ---
+                  if (dailyReports.isEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 20, bottom: 40),
+                      padding: const EdgeInsets.all(40),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.6))),
+                      child: Column(
+                        children: [
+                          Icon(Icons.history_edu_rounded,
+                              size: 48,
+                              color:
+                                  Colors.grey.shade400.withValues(alpha: 0.5)),
+                          const SizedBox(height: 16),
+                          Text("No visits recorded",
+                              style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    )
+                  else
+                    ListView.separated(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: dailyReports.length,
+                      separatorBuilder: (c, i) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final report = dailyReports[index];
+                        return _buildReportItem(report, index);
+                      },
+                    ),
+
+                  const SizedBox(height: 80), // Bottom padding
+                ],
+              ),
+            );
+          }),
+        ));
+  }
+
+  /// Widget A: The Weekly Bar Chart
+  Widget _buildWeeklyChartCard(List<int> values, int totalVisits) {
+    // OPTIMIZED: Removed BackdropFilter blur
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border:
+              Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 1),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4))
+          ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Engagement",
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade500,
+                          letterSpacing: 0.5)),
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text("$totalVisits",
+                          style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF1A1F36),
+                              height: 1.0)),
+                      const SizedBox(width: 4),
+                      const Text("visits",
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF6B7280))),
+                    ],
                   )
                 ],
               ),
-              const SizedBox(height: 24),
-              SizedBox(
-                height: 140, // Reduced from 160
-                width: double.infinity,
-                child: _WeeklyChart(values: values),
-              )
             ],
           ),
-        ),
+          const Spacer(),
+          SizedBox(
+            height: 80,
+            width: double.infinity,
+            child: _WeeklyChart(values: values),
+          )
+        ],
+      ),
+    );
+  }
+
+  /// Widget B: The Circular Stats
+  Widget _buildStatsCard(
+      String timeValue, double timePercent, double avgRating) {
+    // OPTIMIZED: Removed BackdropFilter blur
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border:
+              Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 1),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4))
+          ]),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _CircularPercentIndicator(
+            percent: timePercent,
+            label: "Avg Time",
+            value: timeValue,
+            color: const Color(0xFF5B58EB),
+            icon: Icons.timer_outlined,
+          ),
+          const Divider(height: 24),
+          _CircularPercentIndicator(
+            percent: (avgRating / 5).clamp(0.0, 1.0),
+            label: "Rating",
+            value: avgRating.toStringAsFixed(1),
+            color: Colors.amber,
+            icon: Icons.star_rounded,
+          ),
+        ],
       ),
     );
   }
@@ -424,7 +514,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withOpacity(0.02),
+                  color: Colors.black.withValues(alpha: 0.02),
                   blurRadius: 10,
                   offset: const Offset(0, 4))
             ]),
@@ -512,92 +602,327 @@ class _ReportsScreenState extends State<ReportsScreen> {
 }
 
 // --- NEW CUSTOM CHART WIDGET ---
-class _WeeklyChart extends StatelessWidget {
+class _WeeklyChart extends StatefulWidget {
   final List<int> values;
   const _WeeklyChart({required this.values});
 
   @override
+  State<_WeeklyChart> createState() => _WeeklyChartState();
+}
+
+class _WeeklyChartState extends State<_WeeklyChart> {
+  int _touchedIndex = -1;
+
+  void _updateTouch(Offset localPosition, double width) {
+    if (width <= 0) return;
+    // We have 7 points, so 6 intervals.
+    // Step is width / 6.
+    final step = width / (widget.values.length - 1);
+    // Find nearest index
+    int idx = ((localPosition.dx + (step / 2)) / step).floor();
+    idx = idx.clamp(0, widget.values.length - 1);
+
+    if (idx != _touchedIndex) {
+      setState(() {
+        _touchedIndex = idx;
+      });
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void _clearTouch() {
+    setState(() {
+      _touchedIndex = -1;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    int maxVal = values.reduce((curr, next) => curr > next ? curr : next);
+    int maxVal =
+        widget.values.reduce((curr, next) => curr > next ? curr : next);
     if (maxVal == 0) maxVal = 1;
 
     final today = DateTime.now();
     final weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-    // Generate simplified labels for last 7 days
     final labels = List.generate(7, (i) {
       final d = today.subtract(Duration(days: 6 - i));
       return weekDays[d.weekday - 1];
     });
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final h = constraints.maxHeight;
-
-        // Calculate bar width dynamically based on available width
-        // We have 7 bars. Let's say we want gaps.
-        // Total width = 7 * barWidth + 6 * gap
-
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: List.generate(7, (i) {
-            final val = values[i];
-            final pct = val / maxVal;
-            final barHeight =
-                (h - 35) * pct; // Reserve 35 for label and spacing
-
-            final isToday = i == 6;
-
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (val > 0)
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: barHeight),
-                    duration: Duration(milliseconds: 600 + (i * 100)),
-                    curve: Curves.easeOutBack,
-                    builder: (context, value, _) {
-                      return Container(
-                        width: 20, // Fixed compact width or dynamic 'barWidth'
-                        height: value < 4 ? 4 : value, // Min height
-                        decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: isToday
-                                    ? [
-                                        const Color(0xFF5B58EB),
-                                        const Color(0xFF818CF8)
-                                      ]
-                                    : [
-                                        const Color(0xFFCBD5E1),
-                                        const Color(0xFFE2E8F0)
-                                      ]),
-                            borderRadius: BorderRadius.circular(8)),
-                      );
-                    },
+    return LayoutBuilder(builder: (context, constraints) {
+      return Column(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onPanUpdate: (d) =>
+                  _updateTouch(d.localPosition, constraints.maxWidth),
+              onTapDown: (d) =>
+                  _updateTouch(d.localPosition, constraints.maxWidth),
+              onPanEnd: (_) => _clearTouch(),
+              onTapUp: (_) => _clearTouch(),
+              onTapCancel: _clearTouch,
+              child: Container(
+                // Increased top padding to accommodate tooltip
+                padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
+                width: double.infinity,
+                color: Colors.transparent, // Hit test target
+                child: CustomPaint(
+                  painter: _LineChartPainter(
+                    values: widget.values,
+                    maxVal: maxVal,
+                    color: const Color(0xFF5B58EB),
+                    touchedIndex: _touchedIndex,
                   ),
-                if (val == 0)
-                  Container(
-                      width: 20,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: Colors.grey.shade200,
-                          borderRadius: BorderRadius.circular(2))),
-                const SizedBox(height: 8),
-                Text(labels[i],
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isToday
-                            ? const Color(0xFF5B58EB)
-                            : Colors.grey.shade400))
-              ],
-            );
-          }),
-        );
-      },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(7, (i) {
+              final isToday = i == 6;
+              final isTouched = i == _touchedIndex;
+              return SizedBox(
+                width: 20,
+                child: Text(
+                  labels[i],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: isTouched ? FontWeight.w900 : FontWeight.bold,
+                    color: isToday || isTouched
+                        ? const Color(0xFF5B58EB)
+                        : Colors.grey.shade400,
+                  ),
+                ),
+              );
+            }),
+          )
+        ],
+      );
+    });
+  }
+}
+
+class _LineChartPainter extends CustomPainter {
+  final List<int> values;
+  final int maxVal;
+  final Color color;
+  final int touchedIndex;
+
+  _LineChartPainter({
+    required this.values,
+    required this.maxVal,
+    required this.color,
+    required this.touchedIndex,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final fillPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = LinearGradient(
+        colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0.0)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+
+    final path = Path();
+    final fillPath = Path();
+
+    final w = size.width;
+    final h = size.height;
+    final stepX = w / (values.length - 1);
+
+    // Calculate points
+    final points = <Offset>[];
+    for (int i = 0; i < values.length; i++) {
+      final x = i * stepX;
+      // Invert Y because canvas 0,0 is top-left
+      final pct = values[i] / maxVal;
+      final y = h - (pct * h);
+      points.add(Offset(x, y));
+    }
+
+    if (points.isEmpty) return;
+
+    path.moveTo(points[0].dx, points[0].dy);
+    fillPath.moveTo(points[0].dx, h); // Start at bottom-left
+    fillPath.lineTo(points[0].dx, points[0].dy);
+
+    for (int i = 0; i < points.length - 1; i++) {
+      final p0 = points[i];
+      final p1 = points[i + 1];
+
+      // Control points for bezier (midpoint logic for smoothing)
+      final cp1 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p0.dy);
+      final cp2 = Offset(p0.dx + (p1.dx - p0.dx) / 2, p1.dy);
+
+      path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p1.dx, p1.dy);
+      fillPath.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p1.dx, p1.dy);
+
+      // Simple line (straight):
+      // path.lineTo(p1.dx, p1.dy);
+      // fillPath.lineTo(p1.dx, p1.dy);
+    }
+
+    fillPath.lineTo(points.last.dx, h); // To bottom-right
+    fillPath.close();
+
+    canvas.drawPath(fillPath, fillPaint);
+    canvas.drawPath(path, paint);
+
+    // Draw dots
+    final dotPaint = Paint()..color = Colors.white;
+    final dotBorderPaint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+
+    for (int i = 0; i < points.length; i++) {
+      final p = points[i];
+      canvas.drawCircle(p, 4, dotPaint);
+      canvas.drawCircle(p, 4, dotBorderPaint);
+    }
+
+    // Draw Touched Indicator
+    if (touchedIndex != -1 && touchedIndex < points.length) {
+      final p = points[touchedIndex];
+      final val = values[touchedIndex];
+
+      // Highlight line
+      canvas.drawLine(
+        Offset(p.dx, h),
+        Offset(p.dx, p.dy),
+        Paint()
+          ..color = color.withValues(alpha: 0.5)
+          ..strokeWidth = 1
+          ..style = PaintingStyle.stroke
+          ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2),
+      );
+
+      // Highlight dot
+      canvas.drawCircle(p, 6, dotPaint);
+      canvas.drawCircle(
+          p,
+          6,
+          Paint()
+            ..color = color
+            ..strokeWidth = 3
+            ..style = PaintingStyle.stroke);
+
+      // Tooltip
+      final textSpan = TextSpan(
+        text: "$val",
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      );
+      final textPainter = TextPainter(
+        text: textSpan,
+        textAlign: TextAlign.center,
+        textDirection: ui.TextDirection.ltr,
+      );
+      textPainter.layout(minWidth: 0, maxWidth: 50);
+
+      final tooltipOffset = Offset(p.dx - (textPainter.width / 2), p.dy - 28);
+      final bgRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(tooltipOffset.dx - 6, tooltipOffset.dy - 4,
+              textPainter.width + 12, textPainter.height + 8),
+          const Radius.circular(8));
+
+      canvas.drawRRect(
+          bgRect,
+          Paint()
+            ..color = const Color(0xFF1A1F36)
+            ..style = PaintingStyle.fill);
+
+      // Triangle arrow
+      final pathArrow = Path();
+      pathArrow.moveTo(p.dx - 4, p.dy - 12);
+      pathArrow.lineTo(p.dx + 4, p.dy - 12);
+      pathArrow.lineTo(p.dx, p.dy - 8);
+      pathArrow.close();
+      canvas.drawPath(pathArrow, Paint()..color = const Color(0xFF1A1F36));
+
+      textPainter.paint(canvas, tooltipOffset);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
+      oldDelegate.touchedIndex != touchedIndex || oldDelegate.values != values;
+}
+
+class _CircularPercentIndicator extends StatelessWidget {
+  final double percent;
+  final String label;
+  final String value;
+  final Color color;
+  final IconData icon;
+
+  const _CircularPercentIndicator({
+    required this.percent,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 42,
+          height: 42,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CircularProgressIndicator(
+                value: 1.0,
+                color: Colors.grey.shade200,
+                strokeWidth: 4,
+              ),
+              CircularProgressIndicator(
+                value: percent,
+                color: color,
+                strokeWidth: 4,
+                strokeCap: StrokeCap.round,
+              ),
+              Center(
+                  child: Icon(icon,
+                      size: 18, color: color.withValues(alpha: 0.8))),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade500)),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1A1F36))),
+          ],
+        )
+      ],
     );
   }
 }

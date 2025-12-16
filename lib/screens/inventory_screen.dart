@@ -1,5 +1,5 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'dart:ui' as ui;
 import 'package:provider/provider.dart';
 import '../../models/data_models.dart';
 import '../../providers/app_state.dart';
@@ -97,16 +97,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
                 child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.65),
+                      color: Colors.white.withValues(alpha: 0.65),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: Colors.white.withOpacity(0.8)),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.8)),
                       boxShadow: [
                         BoxShadow(
-                            color: Colors.blue.withOpacity(0.05),
+                            color: Colors.blue.withValues(alpha: 0.05),
                             blurRadius: 30,
                             offset: const Offset(0, 10))
                       ],
@@ -136,7 +137,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? Colors.indigo
-                                    : Colors.indigo.withOpacity(0.05),
+                                    : Colors.indigo.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
@@ -150,7 +151,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               ),
                             ),
                           );
-                        }).toList(),
+                        }),
                       ],
                     ),
                   ),
@@ -165,7 +166,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   child: Column(
                     children: [
                       Icon(Icons.inventory_2_outlined,
-                          size: 64, color: Colors.indigo.withOpacity(0.2)),
+                          size: 64,
+                          color: Colors.indigo.withValues(alpha: 0.2)),
                       const SizedBox(height: 16),
                       Text("No items found",
                           style: TextStyle(
@@ -180,6 +182,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
+                addAutomaticKeepAlives: false, // OPTIMIZED: Less memory
+                addRepaintBoundaries: true, // OPTIMIZED: Isolate repaints
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 300,
                   childAspectRatio: 0.85,
@@ -189,9 +193,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 itemCount: filteredItems.length,
                 itemBuilder: (context, index) {
                   final item = filteredItems[index];
-                  return StaggeredItem(
-                      index: index + 4,
-                      child: _buildInventoryCard(context, state, item));
+                  return RepaintBoundary(
+                    child: StaggeredItem(
+                        index: index + 4,
+                        child: _buildInventoryCard(context, state, item)),
+                  );
                 },
               ),
           ],
@@ -238,17 +244,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.7),
+              color: Colors.white.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(20),
-              border:
-                  Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.6), width: 1.5),
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 15,
                     offset: const Offset(0, 5))
               ],
@@ -264,8 +270,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       decoration: BoxDecoration(
                           gradient: LinearGradient(
                               colors: [
-                                typeColor.withOpacity(0.2),
-                                typeColor.withOpacity(0.05)
+                                typeColor.withValues(alpha: 0.2),
+                                typeColor.withValues(alpha: 0.05)
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight),
@@ -275,9 +281,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     PopupMenuButton<String>(
                       icon: Icon(Icons.more_vert, color: Colors.grey.shade600),
                       onSelected: (val) {
-                        if (val == 'edit')
+                        if (val == 'edit') {
                           _showAddEditItemDialog(context, state, item: item);
-                        if (val == 'delete') state.deleteInventoryItem(item.id);
+                        }
+                        if (val == 'delete') {
+                          state.deleteInventoryItem(item.id);
+                        }
                       },
                       itemBuilder: (c) => [
                         const PopupMenuItem(
@@ -308,7 +317,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(6)),
                         child: Text(item.type.toUpperCase(),
                             style: TextStyle(
@@ -362,8 +371,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     Row(
                       children: [
                         _buildStockBtn(Icons.remove, () {
-                          if (item.quantity > 0)
+                          if (item.quantity > 0) {
                             state.updateStock(item.id, item.quantity - 1);
+                          }
                         }),
                         const SizedBox(width: 8),
                         Expanded(
@@ -497,7 +507,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     children: [
                       Text("Dispense ${item.name}"),
                       Text("Current stock: ${item.quantity}",
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                   content: Column(

@@ -11,7 +11,7 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         surface: AppColors.surface,
-        background: AppColors.background,
+        surfaceContainer: AppColors.background,
         error: AppColors.error,
       ),
       textTheme: GoogleFonts.interTextTheme().apply(
@@ -70,3 +70,4 @@ class AppTheme {
     );
   }
 }
+

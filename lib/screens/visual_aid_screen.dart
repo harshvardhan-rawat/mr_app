@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
@@ -82,7 +81,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
   void _showImagePreview(BuildContext context, String imagePath) {
     showDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.95),
+      barrierColor: Colors.black.withValues(alpha: 0.95),
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: EdgeInsets.zero,
@@ -104,6 +103,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                 child: Image(
                   image: getUniversalImageProvider(imagePath),
                   fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
                 ),
               ),
             ),
@@ -112,7 +112,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
               right: 20,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.6),
+                  color: Colors.black.withValues(alpha: 0.6),
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
@@ -159,287 +159,297 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
         children: [
           const Positioned.fill(child: MeshGradientBackground()),
           SafeArea(
-            child: Column(children: [
-              StaggeredItem(
-                index: 0,
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 16),
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12.0),
-                            child: Text(
-                                "Manage Slides (${currentAid.slidePaths.length})",
-                                style: TextStyle(
-                                    color: Colors.grey[700],
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16)),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              InkWell(
-                                onTap: () =>
-                                    _startPresentation(context, currentAid),
-                                borderRadius: BorderRadius.circular(30),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF5B58EB),
-                                        Color(0xFF7B78FF)
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(30),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF5B58EB)
-                                            .withOpacity(0.4),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      )
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: const [
-                                      Icon(Icons.play_circle_fill_rounded,
-                                          color: Colors.white, size: 20),
-                                      SizedBox(width: 8),
-                                      Text(
-                                        "Start Presentation",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                        ),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 1000;
+              final margin = isCompact ? 20.0 : 32.0;
+              return Column(children: [
+                StaggeredItem(
+                  index: 0,
+                  child: Padding(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: margin, vertical: 16),
+                      child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12.0),
+                              child: Text(
+                                  "Manage Slides (${currentAid.slidePaths.length})",
+                                  style: TextStyle(
+                                      color: Colors.grey[700],
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16)),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                InkWell(
+                                  onTap: () =>
+                                      _startPresentation(context, currentAid),
+                                  borderRadius: BorderRadius.circular(30),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF5B58EB),
+                                          Color(0xFF7B78FF)
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
                                       ),
-                                    ],
+                                      borderRadius: BorderRadius.circular(30),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF5B58EB)
+                                              .withValues(alpha: 0.4),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        )
+                                      ],
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.play_circle_fill_rounded,
+                                            color: Colors.white, size: 20),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          "Start Presentation",
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text("Tap Name to Rename",
-                                  style: TextStyle(
-                                      color: Color(0xFF5B58EB),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 11))
-                            ],
-                          )
-                        ])),
-              ),
-              Expanded(
-                child: Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.35),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white.withOpacity(0.6)),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.blue.withOpacity(0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10))
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      GridView.builder(
-                          padding: const EdgeInsets.only(
-                              bottom: 80), // Space for FAB
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 5,
-                                  crossAxisSpacing: 16,
-                                  mainAxisSpacing: 24,
-                                  childAspectRatio: 1.2),
-                          itemCount: currentAid.slidePaths.length,
-                          itemBuilder: (context, index) {
-                            return StaggeredItem(
-                              index: index + 1,
-                              child: LongPressDraggable<int>(
-                                  data: index,
-                                  feedback: Opacity(
-                                      opacity: 0.7,
-                                      child: Material(
-                                          elevation: 8,
-                                          borderRadius:
-                                              BorderRadius.circular(16),
-                                          child: ClipRRect(
+                                const SizedBox(height: 8),
+                                const Text("Tap Name to Rename",
+                                    style: TextStyle(
+                                        color: Color(0xFF5B58EB),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 11))
+                              ],
+                            )
+                          ])),
+                ),
+                Expanded(
+                  child: Container(
+                    margin:
+                        EdgeInsets.symmetric(horizontal: margin, vertical: 0),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.6)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.blue.withValues(alpha: 0.05),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10))
+                      ],
+                    ),
+                    child: Stack(
+                      children: [
+                        GridView.builder(
+                            padding: const EdgeInsets.only(
+                                bottom: 80), // Space for FAB
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 5,
+                                    crossAxisSpacing: 16,
+                                    mainAxisSpacing: 24,
+                                    childAspectRatio: 1.2),
+                            itemCount: currentAid.slidePaths.length,
+                            itemBuilder: (context, index) {
+                              return StaggeredItem(
+                                index: index + 1,
+                                child: LongPressDraggable<int>(
+                                    data: index,
+                                    feedback: Opacity(
+                                        opacity: 0.7,
+                                        child: Material(
+                                            elevation: 8,
                                             borderRadius:
                                                 BorderRadius.circular(16),
-                                            child: Image(
-                                              image: getUniversalImageProvider(
-                                                  currentAid.slidePaths[index]),
-                                              width: 140,
-                                              height: 100,
-                                              fit: BoxFit.cover,
-                                            ),
-                                          ))),
-                                  childWhenDragging: Container(
-                                      decoration: BoxDecoration(
-                                          color: Colors.grey[300],
-                                          borderRadius:
-                                              BorderRadius.circular(16))),
-                                  child: DragTarget<int>(
-                                      onWillAccept: (data) => data != index,
-                                      onAccept: (draggedIndex) =>
-                                          state.swapSlides(
-                                              widget.category.id,
-                                              widget.doctor.id,
-                                              widget.visualAid.id,
-                                              draggedIndex,
-                                              index),
-                                      builder: (context, candidateData,
-                                          rejectedData) {
-                                        return Column(
-                                          children: [
-                                            Expanded(
-                                              child: Stack(children: [
-                                                GestureDetector(
-                                                    onTap: () => _showImagePreview(
-                                                        context,
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              child: Image(
+                                                image:
+                                                    getUniversalImageProvider(
                                                         currentAid
                                                             .slidePaths[index]),
-                                                    child: Container(
-                                                        decoration: BoxDecoration(
-                                                            color: Colors.white,
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                    16),
-                                                            border: candidateData
-                                                                    .isNotEmpty
-                                                                ? Border.all(
-                                                                    color: const Color(
-                                                                        0xFF5B58EB),
-                                                                    width: 3)
-                                                                : Border.all(
-                                                                    color: Colors
-                                                                        .white,
-                                                                    width: 2),
-                                                            image: DecorationImage(
-                                                                image: getUniversalImageProvider(
-                                                                    currentAid.slidePaths[index]),
-                                                                fit: BoxFit.cover),
-                                                            boxShadow: [
-                                                          BoxShadow(
-                                                              color: Colors
-                                                                  .black
-                                                                  .withOpacity(
-                                                                      0.1),
-                                                              blurRadius: 10,
-                                                              offset:
-                                                                  const Offset(
-                                                                      0, 4))
-                                                        ]))),
-                                                Positioned(
-                                                    top: 6,
-                                                    right: 6,
-                                                    child: GestureDetector(
-                                                        onTap: () => state.removeSlide(
-                                                            widget.category.id,
-                                                            widget.doctor.id,
-                                                            widget.visualAid.id,
-                                                            index),
-                                                        child: Container(
-                                                            padding:
-                                                                const EdgeInsets.all(
-                                                                    4),
-                                                            decoration: BoxDecoration(
-                                                                color: Colors.white.withOpacity(0.9),
-                                                                shape: BoxShape.circle,
-                                                                boxShadow: [
-                                                                  BoxShadow(
-                                                                      color: Colors
-                                                                          .black
-                                                                          .withOpacity(
-                                                                              0.1),
-                                                                      blurRadius:
-                                                                          4)
-                                                                ]),
-                                                            child: const Icon(
-                                                                Icons.close_rounded,
-                                                                size: 16,
-                                                                color: Colors.red))))
-                                              ]),
-                                            ),
-                                            const SizedBox(height: 8),
-                                            InkWell(
-                                              onTap: () => showInputDialog(
-                                                  context,
-                                                  "Rename Slide",
-                                                  (val) => state.renameSlide(
-                                                      widget.category.id,
-                                                      widget.doctor.id,
-                                                      widget.visualAid.id,
-                                                      index,
-                                                      val),
-                                                  initialValue: currentAid
-                                                      .slideNames[index]),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 4),
-                                                decoration: BoxDecoration(
-                                                    color: Colors.white
-                                                        .withOpacity(0.6),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8)),
-                                                child: Text(
-                                                    currentAid
-                                                        .slideNames[index],
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: Colors
-                                                            .grey.shade800)),
+                                                width: 140,
+                                                height: 100,
+                                                fit: BoxFit.cover,
                                               ),
-                                            )
-                                          ],
-                                        );
-                                      })),
-                            );
-                          }),
-                      Positioned(
-                        bottom: 20,
-                        right: 20,
-                        child: StaggeredItem(
-                          index: 2,
-                          child: GlassActionButton(
-                            icon: Icons.cloud_upload_rounded,
-                            label: "Upload Slides",
-                            onPressed: () {
-                              state.addSlide(widget.category.id,
-                                  widget.doctor.id, widget.visualAid.id);
-                            },
+                                            ))),
+                                    childWhenDragging: Container(
+                                        decoration: BoxDecoration(
+                                            color: Colors.grey[300],
+                                            borderRadius:
+                                                BorderRadius.circular(16))),
+                                    child: DragTarget<int>(
+                                        onWillAcceptWithDetails: (details) =>
+                                            details.data != index,
+                                        onAcceptWithDetails: (details) =>
+                                            state.swapSlides(
+                                                widget.category.id,
+                                                widget.doctor.id,
+                                                widget.visualAid.id,
+                                                details.data,
+                                                index),
+                                        builder: (context, candidateData,
+                                            rejectedData) {
+                                          return Column(
+                                            children: [
+                                              Expanded(
+                                                child: Stack(children: [
+                                                  GestureDetector(
+                                                      onTap: () =>
+                                                          _showImagePreview(
+                                                              context,
+                                                              currentAid.slidePaths[
+                                                                  index]),
+                                                      child: Container(
+                                                          decoration: BoxDecoration(
+                                                              color:
+                                                                  Colors.white,
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                      16),
+                                                              border: candidateData
+                                                                      .isNotEmpty
+                                                                  ? Border.all(
+                                                                      color: const Color(
+                                                                          0xFF5B58EB),
+                                                                      width: 3)
+                                                                  : Border.all(
+                                                                      color: Colors
+                                                                          .white,
+                                                                      width: 2),
+                                                              image: DecorationImage(
+                                                                  image:
+                                                                      getUniversalImageProvider(currentAid.slidePaths[index]),
+                                                                  fit: BoxFit.cover),
+                                                              boxShadow: [
+                                                            BoxShadow(
+                                                                color: Colors
+                                                                    .black
+                                                                    .withValues(
+                                                                        alpha:
+                                                                            0.1),
+                                                                blurRadius: 10,
+                                                                offset:
+                                                                    const Offset(
+                                                                        0, 4))
+                                                          ]))),
+                                                  Positioned(
+                                                      top: 6,
+                                                      right: 6,
+                                                      child: GestureDetector(
+                                                          onTap: () => state.removeSlide(
+                                                              widget
+                                                                  .category.id,
+                                                              widget.doctor.id,
+                                                              widget
+                                                                  .visualAid.id,
+                                                              index),
+                                                          child: Container(
+                                                              padding: const EdgeInsets.all(
+                                                                  4),
+                                                              decoration: BoxDecoration(
+                                                                  color: Colors.white
+                                                                      .withValues(alpha: 0.9),
+                                                                  shape: BoxShape.circle,
+                                                                  boxShadow: [
+                                                                    BoxShadow(
+                                                                        color: Colors
+                                                                            .black
+                                                                            .withValues(alpha: 0.1),
+                                                                        blurRadius: 4)
+                                                                  ]),
+                                                              child: const Icon(Icons.close_rounded, size: 16, color: Colors.red))))
+                                                ]),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              InkWell(
+                                                onTap: () => showInputDialog(
+                                                    context,
+                                                    "Rename Slide",
+                                                    (val) => state.renameSlide(
+                                                        widget.category.id,
+                                                        widget.doctor.id,
+                                                        widget.visualAid.id,
+                                                        index,
+                                                        val),
+                                                    initialValue: currentAid
+                                                        .slideNames[index]),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                      color: Colors.white
+                                                          .withValues(
+                                                              alpha: 0.6),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8)),
+                                                  child: Text(
+                                                      currentAid
+                                                          .slideNames[index],
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: Colors
+                                                              .grey.shade800)),
+                                                ),
+                                              )
+                                            ],
+                                          );
+                                        })),
+                              );
+                            }),
+                        Positioned(
+                          bottom: 20,
+                          right: 20,
+                          child: StaggeredItem(
+                            index: 2,
+                            child: GlassActionButton(
+                              icon: Icons.cloud_upload_rounded,
+                              label: "Upload Slides",
+                              onPressed: () {
+                                state.addSlide(context, widget.category.id,
+                                    widget.doctor.id, widget.visualAid.id);
+                              },
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ]),
+              ]);
+            }),
           ),
         ],
       ),
     );
   }
 }
+

@@ -217,3 +217,4 @@ class ExpenseItem {
       date: DateTime.parse(json['date']),
       notes: json['notes'] ?? '');
 }
+

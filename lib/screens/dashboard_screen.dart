@@ -1,8 +1,8 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_state.dart';
 import '../widgets/common_widgets.dart';
-import 'dart:ui'; // For ImageFilter
 import '../utils.dart'; // Import utils for getUniversalImage
 import '../utils/error_handler.dart';
 import 'package:intl/intl.dart';
@@ -176,7 +176,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
                         onPressed: () {
-                          state.updateCompanyLogo();
+                          state.updateCompanyLogo(context);
                         },
                         icon: const Icon(Icons.image),
                         label: const Text("Change Logo"))
@@ -207,12 +207,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: 260,
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.65), // Light glass
+        color: Colors.white.withValues(alpha: 0.65), // Light glass
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white.withOpacity(0.8)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
         boxShadow: [
           BoxShadow(
-              color: Colors.blue.withOpacity(0.05),
+              color: Colors.blue.withValues(alpha: 0.05),
               blurRadius: 20,
               offset: const Offset(0, 10))
         ],
@@ -220,7 +220,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
           child: Column(
             children: [
               const SizedBox(height: 40),
@@ -296,11 +296,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFF5B58EB).withOpacity(0.1)
+                ? const Color(0xFF5B58EB).withValues(alpha: 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: isSelected
-                ? Border.all(color: const Color(0xFF5B58EB).withOpacity(0.2))
+                ? Border.all(
+                    color: const Color(0xFF5B58EB).withValues(alpha: 0.2))
                 : null,
           ),
           child: Row(
@@ -388,7 +389,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   borderRadius: BorderRadius.circular(30),
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.blue.withOpacity(0.05),
+                        color: Colors.blue.withValues(alpha: 0.05),
                         blurRadius: 15,
                         offset: const Offset(0, 5))
                   ],
@@ -396,15 +397,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                     child: Container(
                       height: 50,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                           borderRadius: BorderRadius.circular(30),
-                          border:
-                              Border.all(color: Colors.white.withOpacity(0.5))),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.5))),
                       child: TextField(
                         controller: _searchCtrl,
                         onChanged: (v) => state.setSearchQuery(v),
@@ -441,18 +442,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(50),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                     child: Container(
                       width: 45,
                       height: 45,
                       decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.65),
+                          color: Colors.white.withValues(alpha: 0.65),
                           shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white.withOpacity(0.8)),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.8)),
                           boxShadow: [
                             BoxShadow(
-                                color: Colors.blue.withOpacity(0.05),
+                                color: Colors.blue.withValues(alpha: 0.05),
                                 blurRadius: 20,
                                 offset: const Offset(0, 10))
                           ]),
@@ -474,18 +475,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.65),
+                          color: Colors.white.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(30),
-                          border:
-                              Border.all(color: Colors.white.withOpacity(0.8)),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.8)),
                           boxShadow: [
                             BoxShadow(
-                                color: Colors.blue.withOpacity(0.05),
+                                color: Colors.blue.withValues(alpha: 0.05),
                                 blurRadius: 20,
                                 offset: const Offset(0, 10))
                           ]),
@@ -581,18 +582,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
                       child: Container(
                         width: 340,
                         constraints: const BoxConstraints(maxHeight: 500),
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.95),
+                            color: Colors.white.withValues(alpha: 0.95),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: Colors.white),
                             boxShadow: [
                               BoxShadow(
-                                  color: Colors.blue.withOpacity(0.1),
+                                  color: Colors.blue.withValues(alpha: 0.1),
                                   blurRadius: 30,
                                   offset: const Offset(0, 10))
                             ]),
@@ -600,12 +601,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
+                            const Row(
                               children: [
-                                const Icon(Icons.notifications_active_rounded,
+                                Icon(Icons.notifications_active_rounded,
                                     color: Color(0xFF5B58EB), size: 20),
-                                const SizedBox(width: 8),
-                                const Text("Updates & Alerts",
+                                SizedBox(width: 8),
+                                Text("Updates & Alerts",
                                     style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
@@ -623,8 +624,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         children: [
                                           Icon(Icons.check_circle_outline,
                                               size: 40,
-                                              color:
-                                                  Colors.grey.withOpacity(0.5)),
+                                              color: Colors.grey
+                                                  .withValues(alpha: 0.5)),
                                           const SizedBox(height: 10),
                                           Text("All caught up!",
                                               style: TextStyle(
@@ -714,10 +715,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.02),
+                color: Colors.black.withValues(alpha: 0.02),
                 blurRadius: 5,
                 offset: const Offset(0, 2))
           ]),
@@ -727,7 +728,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-                color: (iconColor ?? Colors.blue).withOpacity(0.1),
+                color: (iconColor ?? Colors.blue).withValues(alpha: 0.1),
                 shape: BoxShape.circle),
             child: Icon(icon ?? Icons.circle,
                 size: 16, color: iconColor ?? Colors.blue),

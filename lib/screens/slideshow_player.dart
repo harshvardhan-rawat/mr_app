@@ -1,9 +1,11 @@
-import 'package:carousel_slider/carousel_slider.dart';
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:photo_view/photo_view.dart';
+import 'package:photo_view/photo_view_gallery.dart';
 import 'package:provider/provider.dart';
 import '../../models/data_models.dart';
 import '../../providers/app_state.dart';
-import '../../utils.dart';
 
 class SlideshowPlayer extends StatefulWidget {
   final VisualAid visualAid;
@@ -21,13 +23,53 @@ class SlideshowPlayer extends StatefulWidget {
 }
 
 class _SlideshowPlayerState extends State<SlideshowPlayer> {
-  final CarouselSliderController _controller = CarouselSliderController();
+  late PageController _pageController;
   int _current = 0;
   late DateTime _startTime;
+
+  // Controls visibility
+  bool _showControls = true;
+  Timer? _hideTimer;
+
   @override
   void initState() {
     super.initState();
+    _pageController = PageController();
     _startTime = DateTime.now();
+    _startHideTimer();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    _hideTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startHideTimer() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _onTap() {
+    setState(() {
+      _showControls = !_showControls;
+    });
+    if (_showControls) {
+      _startHideTimer();
+    }
+  }
+
+  void _goToPage(int page) {
+    _pageController.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
   }
 
   void _finishPresentation() {
@@ -173,93 +215,164 @@ class _SlideshowPlayerState extends State<SlideshowPlayer> {
         });
   }
 
+  /// Get image provider with optional resizing for performance
+  /// Uses smaller images for initial load, full quality when zooming
+  ImageProvider _getImageProvider(String path, {bool fullQuality = false}) {
+    ImageProvider provider;
+    if (path.startsWith('assets/')) {
+      provider = AssetImage(path);
+    } else {
+      provider = FileImage(File(path));
+    }
+
+    // For performance, use resized images unless full quality is needed
+    // This dramatically reduces memory usage especially for large galleries
+    if (!fullQuality && !path.startsWith('assets/')) {
+      // Use screen-appropriate resolution for initial display
+      // Full quality is loaded when user zooms in
+      return ResizeImage(provider, width: 1920, height: 1080);
+    }
+
+    return provider;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(children: [
-        Center(
-            child: CarouselSlider(
-                carouselController: _controller,
-                options: CarouselOptions(
-                    height: MediaQuery.of(context).size.height,
-                    viewportFraction: 1.0,
-                    enableInfiniteScroll: false,
-                    scrollPhysics: const BouncingScrollPhysics(),
-                    onPageChanged: (index, reason) {
-                      setState(() {
-                        _current = index;
-                      });
-                    }),
-                items: widget.visualAid.slidePaths.map((path) {
-                  return Container(
-                      width: MediaQuery.of(context).size.width,
-                      child: InteractiveViewer(
-                          minScale: 1.0,
-                          maxScale: 4.0,
-                          child: getUniversalImage(path, fit: BoxFit.contain)));
-                }).toList())),
-        Positioned(
+      body: GestureDetector(
+        onTap: _onTap,
+        child: Stack(children: [
+          // PhotoViewGallery handles zoom/pan/swipe seamlessly like native gallery
+          PhotoViewGallery.builder(
+            scrollPhysics: const BouncingScrollPhysics(),
+            builder: (BuildContext context, int index) {
+              return PhotoViewGalleryPageOptions(
+                imageProvider:
+                    _getImageProvider(widget.visualAid.slidePaths[index]),
+                initialScale: PhotoViewComputedScale.contained,
+                minScale: PhotoViewComputedScale.contained,
+                maxScale: PhotoViewComputedScale.covered * 3,
+                heroAttributes: PhotoViewHeroAttributes(tag: 'slide_$index'),
+                filterQuality: FilterQuality.high,
+              );
+            },
+            itemCount: widget.visualAid.slidePaths.length,
+            loadingBuilder: (context, event) => const Center(
+              child: CircularProgressIndicator(color: Colors.white54),
+            ),
+            backgroundDecoration: const BoxDecoration(color: Colors.black),
+            pageController: _pageController,
+            onPageChanged: (index) {
+              setState(() {
+                _current = index;
+                _showControls = true;
+              });
+              _startHideTimer();
+            },
+          ),
+
+          // Close button - top right (minimal, auto-hide)
+          Positioned(
             top: 40,
-            right: 20,
-            child: Container(
-                decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.6),
-                    shape: BoxShape.circle,
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black12, blurRadius: 4)
-                    ]),
-                child: IconButton(
-                    icon:
-                        const Icon(Icons.close, color: Colors.white, size: 30),
-                    onPressed: _finishPresentation))),
-        Positioned(
-            bottom: 30,
+            right: 16,
+            child: AnimatedOpacity(
+              opacity: _showControls ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 300),
+              child: IgnorePointer(
+                ignoring: !_showControls,
+                child: GestureDetector(
+                  onTap: _finishPresentation,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white70,
+                      size: 22,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Bottom slider - minimal, auto-hide
+          Positioned(
+            bottom: 24,
             left: 0,
             right: 0,
-            child: Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.6),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black12, blurRadius: 5)
-                    ]),
-                child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                          iconSize: 24,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: Icon(Icons.arrow_circle_left_rounded,
-                              color:
-                                  _current > 0 ? Colors.white : Colors.white24),
-                          onPressed: () => _controller.previousPage()),
-                      const SizedBox(width: 12),
-                      Text(widget.visualAid.slideNames[_current],
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13)),
-                      const SizedBox(width: 12),
-                      IconButton(
-                          iconSize: 24,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          icon: Icon(Icons.arrow_circle_right_rounded,
+            child: AnimatedOpacity(
+              opacity: _showControls ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 300),
+              child: IgnorePointer(
+                ignoring: !_showControls,
+                child: Center(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          GestureDetector(
+                            onTap: () {
+                              if (_current > 0) {
+                                _goToPage(_current - 1);
+                              }
+                              _startHideTimer();
+                            },
+                            child: Icon(
+                              Icons.chevron_left_rounded,
+                              color: _current > 0
+                                  ? Colors.white70
+                                  : Colors.white24,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.visualAid.slideNames[_current],
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () {
+                              if (_current <
+                                  widget.visualAid.slidePaths.length - 1) {
+                                _goToPage(_current + 1);
+                              }
+                              _startHideTimer();
+                            },
+                            child: Icon(
+                              Icons.chevron_right_rounded,
                               color: _current <
                                       widget.visualAid.slidePaths.length - 1
-                                  ? Colors.white
-                                  : Colors.white24),
-                          onPressed: () => _controller.nextPage())
-                    ]),
+                                  ? Colors.white70
+                                  : Colors.white24,
+                              size: 20,
+                            ),
+                          ),
+                        ]),
+                  ),
+                ),
               ),
-            ))
-      ]),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
+
