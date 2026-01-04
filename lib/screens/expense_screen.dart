@@ -21,6 +21,18 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setState(() {
+        _isPlaying = true;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     var state = context.watch<AppState>();
@@ -274,10 +286,15 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(24),
-                          color: const Color(0xFF1A1F36),
+                          // color: const Color(0xFF1A1F36), // Was dark
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF6C63FF), Color(0xFF4834D4)],
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF1A1F36)
+                              color: const Color(0xFF4834D4)
                                   .withValues(alpha: 0.3),
                               blurRadius: 16,
                               offset: const Offset(0, 8),
@@ -377,10 +394,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                         x: i,
                                         barRods: [
                                           BarChartRodData(
-                                            toY: weeklyValues[i],
+                                            toY: _isPlaying
+                                                ? weeklyValues[i]
+                                                : 0,
                                             gradient: const LinearGradient(
                                               colors: [
-                                                Color(0xFF6C63FF),
+                                                Colors.white,
                                                 Color(0xFF00E5FF)
                                               ],
                                               begin: Alignment.bottomCenter,
@@ -401,9 +420,11 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                       );
                                     }),
                                   ),
+                                  swapAnimationDuration:
+                                      const Duration(milliseconds: 800),
+                                  swapAnimationCurve: Curves.easeOutCubic,
                                 ),
                               ),
-
                               const SizedBox(
                                   height:
                                       4), // Pushes "Total" text to the very bottom
@@ -1019,4 +1040,3 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 )));
   }
 }
-

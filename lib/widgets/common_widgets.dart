@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils.dart';
+export 'gradient_fab.dart';
 
 // --- FADE ROUTE ANIMATION (OPTIMIZED) ---
 // OPTIMIZED: Faster transition (300ms instead of 600ms), simpler animation
@@ -287,19 +288,57 @@ class MeshGradientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // OPTIMIZED: Simple static gradient - extremely fast to render
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFF5F3FF), // Light lavender
-            Color(0xFFEEF2FF), // Soft indigo
-            Color(0xFFEFF6FF), // Light blue
-          ],
+    return Stack(
+      children: [
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFFF5F3FF), // Light lavender
+                Color(0xFFEEF2FF), // Soft indigo
+                Color(0xFFEFF6FF), // Light blue
+              ],
+            ),
+          ),
         ),
-      ),
+        // Subtle animated mesh-like circles for "state of the art" feel
+        Positioned(
+          top: -100,
+          right: -100,
+          child: Container(
+            width: 300,
+            height: 300,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  const Color(0xFF5B58EB).withValues(alpha: 0.1),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -50,
+          left: -50,
+          child: Container(
+            width: 200,
+            height: 200,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  const Color(0xFF00C6FF).withValues(alpha: 0.1),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -323,26 +362,31 @@ class FrostedGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // OPTIMIZED: No BackdropFilter, clean solid card
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: width,
-        height: height,
-        padding: padding ?? const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(24),
-            border:
-                Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              )
-            ]),
-        child: child,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            width: width,
+            height: height,
+            padding: padding ?? const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 15,
+                    offset: const Offset(0, 8),
+                  )
+                ]),
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -511,12 +555,16 @@ class _StaggeredItemState extends State<StaggeredItem>
   @override
   void initState() {
     super.initState();
-    // OPTIMIZED: Much faster animation (200ms instead of 800ms)
+    // PREMIUM: 600ms duration with a smooth backOut curve for an elegant settle
     _controller = AnimationController(
-        duration: const Duration(milliseconds: 200), vsync: this);
-    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    // OPTIMIZED: Shorter delay between items (20ms instead of 50ms)
-    Future.delayed(Duration(milliseconds: widget.index * 20), () {
+        duration: const Duration(milliseconds: 600), vsync: this);
+    _fade = CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 1.0, curve: Curves.easeOutBack));
+
+    // PREMIUM: 50ms stagger creates a visible "wave" effect, capped to avoid long waits
+    final int delay = (widget.index * 50).clamp(0, 500);
+    Future.delayed(Duration(milliseconds: delay), () {
       if (mounted) _controller.forward();
     });
   }
@@ -529,8 +577,16 @@ class _StaggeredItemState extends State<StaggeredItem>
 
   @override
   Widget build(BuildContext context) {
-    // OPTIMIZED: Simple fade only, no slide animation
-    return FadeTransition(opacity: _fade, child: widget.child);
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.15), // Subtle upward slide
+          end: Offset.zero,
+        ).animate(_fade),
+        child: widget.child,
+      ),
+    );
   }
 }
 
@@ -1133,7 +1189,7 @@ class _GlassActionButtonState extends State<GlassActionButton> {
                 color: (widget.color ?? const Color(0xFF5B58EB)).withValues(
                     alpha: _isHovered ? 0.25 : (_isPressed ? 0.1 : 0.15)),
                 blurRadius: _isHovered ? 20 : 10,
-                offset: _isPressed ? const Offset(0, 2) : const Offset(0, 4),
+                offset: _isPressed ? const Offset(0, 1.5) : const Offset(0, 2),
               )
             ],
           ),
@@ -1293,5 +1349,3 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
     );
   }
 }
-
-

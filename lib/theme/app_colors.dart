@@ -31,4 +31,3 @@ class AppColors {
     Color(0xFF2C3E50)
   ];
 }
-

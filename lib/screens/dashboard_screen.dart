@@ -1,10 +1,15 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/app_state.dart';
+// New modular providers (fully migrated)
+import '../providers/settings_provider.dart';
+import '../providers/navigation_provider.dart';
+import '../providers/doctors_provider.dart';
+import '../providers/inventory_provider.dart';
+import '../providers/appointments_provider.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/in_app_image_picker.dart';
 import '../utils.dart'; // Import utils for getUniversalImage
-import '../utils/error_handler.dart';
 import 'package:intl/intl.dart';
 import 'dashboard_views/crm_dashboard.dart';
 import 'dashboard_views/doctors_list.dart';
@@ -26,7 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   final TextEditingController _searchCtrl = TextEditingController();
 
-  // Helper to map index to view ID for AppState
+  // Helper to map index to view ID for NavigationProvider
   String _getViewId(int index) {
     if (index == 0) return 'dashboard';
     if (index == 1) return 'doctors';
@@ -41,32 +46,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
+    // Use modular providers
+    var settingsProvider = context.watch<SettingsProvider>();
+    var navigationProvider = context.watch<NavigationProvider>();
 
-    // Global Error Listener
-    if (state.hasError) {
+    // Global Error Listener for SettingsProvider
+    if (settingsProvider.hasError) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ErrorHandler.showSnackBar(context, state.errorMessage!);
-        state.clearError();
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(settingsProvider.errorMessage!)));
+        settingsProvider.clearError();
       });
     }
 
-    // Dynamic views list to inject state
+    // Dynamic views list - most screens now use providers internally
     final List<Widget> views = [
-      CRMDashboard(state: state),
-      DoctorsListView(state: state),
+      const CRMDashboard(),
+      const DoctorsListView(),
       const ReportsScreen(),
       const InventoryScreen(),
       const ScheduleScreen(),
       const ExpenseScreen(),
-      CompanyProfileView(state: state, onEditProfile: _showEditProfileDialog),
+      CompanyProfileView(onEditProfile: _showEditProfileDialog),
       const SettingsScreen()
     ];
 
-    // Handle view change from state
-    if (state.currentView != 'dashboard') {
+    // Handle view change from NavigationProvider
+    if (navigationProvider.currentView != 'dashboard') {
       int targetIndex = 0;
-      switch (state.currentView) {
+      switch (navigationProvider.currentView) {
         case 'doctors':
           targetIndex = 1;
           break;
@@ -108,11 +116,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const Positioned.fill(child: MeshGradientBackground()),
           Row(
             children: [
-              _buildSidebar(context, state),
+              _buildSidebar(context, settingsProvider, navigationProvider),
               Expanded(
                 child: Column(
                   children: [
-                    _buildHeader(context, state),
+                    _buildHeader(context, settingsProvider, navigationProvider),
                     Expanded(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
@@ -140,12 +148,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showEditProfileDialog(BuildContext context, AppState state) {
-    final nameCtrl = TextEditingController(text: state.userName);
-    final companyCtrl = TextEditingController(text: state.companyName);
-    final emailCtrl = TextEditingController(text: state.contactEmail);
-    final phoneCtrl = TextEditingController(text: state.contactPhone);
-    final locCtrl = TextEditingController(text: state.location);
+  void _showEditProfileDialog(
+      BuildContext context, SettingsProvider settingsProvider) {
+    final nameCtrl = TextEditingController(text: settingsProvider.userName);
+    final companyCtrl =
+        TextEditingController(text: settingsProvider.companyName);
+    final emailCtrl =
+        TextEditingController(text: settingsProvider.contactEmail);
+    final phoneCtrl =
+        TextEditingController(text: settingsProvider.contactPhone);
+    final locCtrl = TextEditingController(text: settingsProvider.location);
 
     showDialog(
         context: context,
@@ -175,8 +187,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             labelText: "Region/Location")),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
-                        onPressed: () {
-                          state.updateCompanyLogo(context);
+                        onPressed: () async {
+                          Navigator.pop(ctx); // Close dialog first
+                          final result =
+                              await InAppImagePicker.pickSingleImage(ctx);
+                          if (result != null) {
+                            settingsProvider.setCompanyLogoPath(result);
+                          }
                         },
                         icon: const Icon(Icons.image),
                         label: const Text("Change Logo"))
@@ -189,7 +206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: const Text("Cancel")),
                 TextButton(
                     onPressed: () {
-                      state.updateProfileDetails(
+                      settingsProvider.updateProfileDetails(
                           name: nameCtrl.text,
                           company: companyCtrl.text,
                           email: emailCtrl.text,
@@ -202,7 +219,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ));
   }
 
-  Widget _buildSidebar(BuildContext context, AppState state) {
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good Morning';
+    if (hour < 17) return 'Good Afternoon';
+    return 'Good Evening';
+  }
+
+  String _getFirstName(String fullName) {
+    if (fullName.trim().isEmpty) return 'Guest';
+    return fullName.trim().split(' ')[0];
+  }
+
+  Widget _buildSidebar(BuildContext context, SettingsProvider settingsProvider,
+      NavigationProvider navigationProvider) {
     return Container(
       width: 260,
       margin: const EdgeInsets.all(16),
@@ -220,10 +250,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
           child: Column(
             children: [
-              const SizedBox(height: 40),
+              const SizedBox(
+                  height: 12), // Reduced from 40 to align with header
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Row(
@@ -244,33 +275,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         children: [
-                          _buildNavItem(
-                              0, Icons.dashboard_rounded, "Dashboard", state),
-                          _buildNavItem(
-                              1, Icons.people_rounded, "Doctors", state),
-                          _buildNavItem(
-                              2, Icons.analytics_rounded, "Reports", state),
-                          _buildNavItem(
-                              3, Icons.inventory_2_rounded, "Inventory", state),
+                          _buildNavItem(0, Icons.dashboard_rounded, "Dashboard",
+                              navigationProvider),
+                          _buildNavItem(1, Icons.people_rounded, "Doctors",
+                              navigationProvider),
+                          _buildNavItem(2, Icons.analytics_rounded, "Reports",
+                              navigationProvider),
+                          _buildNavItem(3, Icons.inventory_2_rounded,
+                              "Inventory", navigationProvider),
                           _buildNavItem(4, Icons.calendar_month_rounded,
-                              "Schedule", state),
-                          _buildNavItem(
-                              5, Icons.receipt_long_rounded, "Expenses", state),
+                              "Schedule", navigationProvider),
+                          _buildNavItem(5, Icons.receipt_long_rounded,
+                              "Expenses", navigationProvider),
                         ],
                       ),
                     ),
-                    const Divider(height: 32, color: Colors.black12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        children: [
-                          _buildNavItem(6, Icons.business_center_rounded,
-                              "Company Profile", state),
-                          _buildNavItem(
-                              7, Icons.settings_rounded, "Settings", state),
-                        ],
-                      ),
-                    )
                   ],
                 ),
               ),
@@ -282,14 +301,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildNavItem(int index, IconData icon, String label, AppState state) {
+  Widget _buildNavItem(
+      int index, IconData icon, String label, NavigationProvider navProvider) {
     final isSelected = _selectedIndex == index;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: ScaleTap(
         onPressed: () {
           setState(() => _selectedIndex = index);
-          state.setView(_getViewId(index));
+          navProvider.setView(_getViewId(index));
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -340,10 +360,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return 'Overview';
   }
 
-  Widget _buildHeader(BuildContext context, AppState state) {
+  Widget _buildHeader(BuildContext context, SettingsProvider settingsProvider,
+      NavigationProvider navigationProvider) {
     // Sync Search Controller
-    if (_searchCtrl.text != state.searchQuery) {
-      _searchCtrl.text = state.searchQuery;
+    if (_searchCtrl.text != navigationProvider.searchQuery) {
+      _searchCtrl.text = navigationProvider.searchQuery;
       _searchCtrl.selection = TextSelection.fromPosition(
           TextPosition(offset: _searchCtrl.text.length));
     }
@@ -353,23 +374,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          if (state.currentView != 'doctors' &&
-              state.currentView != 'inventory')
+          if (navigationProvider.currentView != 'doctors' &&
+              navigationProvider.currentView != 'inventory')
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _getViewTitle(state.currentView),
+                    navigationProvider.currentView == 'dashboard'
+                        ? _getGreeting()
+                        : _getViewTitle(navigationProvider.currentView),
                     style: const TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF1A237E),
                       letterSpacing: -0.5,
+                      height: 1.1, // Reduced line height
                     ),
                   ),
                   Text(
-                    DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                    navigationProvider.currentView == 'dashboard'
+                        ? _getFirstName(settingsProvider.userName)
+                        : DateFormat('EEEE, d MMMM').format(DateTime.now()),
                     style: const TextStyle(
                       fontSize: 14,
                       color: Color(0xFF5B58EB),
@@ -379,8 +405,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-          if (state.currentView == 'doctors' ||
-              state.currentView == 'inventory')
+          if (navigationProvider.currentView == 'doctors' ||
+              navigationProvider.currentView == 'inventory')
             Expanded(
               child: Container(
                 height: 50,
@@ -397,7 +423,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                     child: Container(
                       height: 50,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -408,7 +434,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               color: Colors.white.withValues(alpha: 0.5))),
                       child: TextField(
                         controller: _searchCtrl,
-                        onChanged: (v) => state.setSearchQuery(v),
+                        onChanged: (v) => navigationProvider.setSearchQuery(v),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                         decoration: InputDecoration(
                           filled: false,
@@ -419,9 +445,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           enabledBorder: InputBorder.none,
                           errorBorder: InputBorder.none,
                           disabledBorder: InputBorder.none,
-                          hintText: state.currentView == 'inventory'
-                              ? "Search inventory..."
-                              : "Search doctor name...",
+                          hintText:
+                              navigationProvider.currentView == 'inventory'
+                                  ? "Search inventory..."
+                                  : "Search doctor name...",
                           hintStyle: TextStyle(
                               color: Colors.grey.shade500,
                               fontWeight: FontWeight.w500),
@@ -442,7 +469,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(50),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                     child: Container(
                       width: 45,
                       height: 45,
@@ -467,15 +494,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 24),
 
               // Glass User Badge (Top Right)
-              ScaleTap(
-                onPressed: () {
-                  setState(() => _selectedIndex = 7);
-                  state.setView('settings');
+              PopupMenuButton<String>(
+                offset: const Offset(0, 50),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                tooltip: "Account",
+                onSelected: (val) {
+                  if (val == 'company') {
+                    setState(() => _selectedIndex = 6);
+                    navigationProvider.setView('company');
+                  }
+                  if (val == 'settings') {
+                    setState(() => _selectedIndex = 7);
+                    navigationProvider.setView('settings');
+                  }
                 },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'company',
+                    child: Row(children: [
+                      Icon(Icons.business_center_rounded,
+                          color: Color(0xFF5B58EB), size: 20),
+                      SizedBox(width: 12),
+                      Text("Company Profile",
+                          style: TextStyle(fontWeight: FontWeight.w500))
+                    ]),
+                  ),
+                  const PopupMenuItem(
+                    value: 'settings',
+                    child: Row(children: [
+                      Icon(Icons.settings_rounded,
+                          color: Colors.grey, size: 20),
+                      SizedBox(width: 12),
+                      Text("Settings",
+                          style: TextStyle(fontWeight: FontWeight.w500))
+                    ]),
+                  ),
+                ],
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
@@ -496,18 +555,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: Colors.white,
-                            backgroundImage: state.companyLogoPath != null
-                                ? getUniversalImageProvider(
-                                    state.companyLogoPath!,
-                                    width: 100)
-                                : null,
-                            child: state.companyLogoPath == null
+                            backgroundImage:
+                                settingsProvider.companyLogoPath != null
+                                    ? getUniversalImageProvider(
+                                        settingsProvider.companyLogoPath!)
+                                    : null,
+                            child: settingsProvider.companyLogoPath == null
                                 ? const Icon(Icons.person,
                                     size: 18, color: Colors.grey)
                                 : null,
                           ),
                           const SizedBox(width: 8),
-                          Text(state.userName,
+                          Text(settingsProvider.userName,
                               style: const TextStyle(
                                   color: Color(0xFF1A1F36),
                                   fontWeight: FontWeight.w600)),
@@ -525,22 +584,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showNotificationDialog(BuildContext context) {
-    var state = context.read<AppState>();
-    final upcomingAppointments = state.appointments
-        .where((a) => a.date.isAfter(DateTime.now()))
-        .toList();
+    // Use new modular providers for data access
+    var appointmentsProvider = context.read<AppointmentsProvider>();
+    var inventoryProvider = context.read<InventoryProvider>();
+    var doctorsProvider = context.read<DoctorsProvider>();
 
-    // Sort by date (soonest first)
-    upcomingAppointments.sort((a, b) => a.date.compareTo(b.date));
+    final upcomingAppointments = appointmentsProvider.upcomingAppointments;
 
-    final lowStockItems = state.inventory.where((i) => i.quantity < 5).toList();
+    final lowStockItems = inventoryProvider.lowStockItems;
 
     // BIRTHDAY LOGIC
     final birthdays = <Map<String, String>>[];
     final now = DateTime.now();
     final tomorrow = now.add(const Duration(days: 1));
 
-    for (final cat in state.categories) {
+    for (final cat in doctorsProvider.categories) {
       for (final doc in cat.doctors) {
         if (doc.dob.isEmpty) continue;
         try {
@@ -582,7 +640,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                       child: Container(
                         width: 340,
                         constraints: const BoxConstraints(maxHeight: 500),

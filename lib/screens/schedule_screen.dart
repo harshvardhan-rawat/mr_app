@@ -4,7 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/data_models.dart';
-import '../../providers/app_state.dart';
+import '../../providers/doctors_provider.dart';
+import '../../providers/appointments_provider.dart';
 import '../../widgets/common_widgets.dart';
 
 class ScheduleScreen extends StatefulWidget {
@@ -23,30 +24,34 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
+    final doctorsProvider = context.watch<DoctorsProvider>();
+    final appointmentsProvider = context.watch<AppointmentsProvider>();
+
     final today = DateTime.now();
-    final dailyAppointments = state.appointments
+    final dailyAppointments = appointmentsProvider.appointments
         .where((a) => _isSameDay(a.date, _selectedDate))
         .toList();
     dailyAppointments.sort((a, b) => a.date.compareTo(b.date));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: GlassActionButton(
-        icon: Icons.add_alarm_rounded,
-        label: "Schedule Visit",
-        color: Colors.indigo,
-        onPressed: () => _showAddApptDialog(context, state, _selectedDate),
-      ),
+      floatingActionButton: View.of(context).viewInsets.bottom == 0
+          ? GradientFloatingActionButton(
+              icon: Icons.add_alarm_rounded,
+              label: "Schedule Visit",
+              onPressed: () => _showAddApptDialog(context, doctorsProvider,
+                  appointmentsProvider, _selectedDate),
+            )
+          : null,
       body: Row(
         children: [
           StaggeredItem(
             index: 0,
             child: Container(
-              width: 340,
-              margin: const EdgeInsets.fromLTRB(16, 10, 0, 32),
+              width: 280,
+              margin: const EdgeInsets.fromLTRB(12, 10, 0, 32),
               decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(32),
+                  borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
                         color: Colors.blue.withValues(alpha: 0.1),
@@ -54,12 +59,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         offset: const Offset(0, 10))
                   ]),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: BorderRadius.circular(28),
                 child: Container(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(32),
+                    borderRadius: BorderRadius.circular(28),
                     border:
                         Border.all(color: Colors.white.withValues(alpha: 0.8)),
                   ),
@@ -71,7 +76,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.chevron_left,
-                                color: Color(0xFF1A1F36)),
+                                size: 20, color: Color(0xFF1A1F36)),
                             onPressed: () => setState(() => _selectedDate =
                                 DateTime(_selectedDate.year,
                                     _selectedDate.month - 1, 1)),
@@ -80,25 +85,26 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             DateFormat('MMMM yyyy').format(_selectedDate),
                             style: const TextStyle(
                                 color: Color(0xFF1A1F36),
-                                fontSize: 18,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold),
                           ),
                           IconButton(
                             icon: const Icon(Icons.chevron_right,
-                                color: Color(0xFF1A1F36)),
+                                size: 20, color: Color(0xFF1A1F36)),
                             onPressed: () => setState(() => _selectedDate =
                                 DateTime(_selectedDate.year,
                                     _selectedDate.month + 1, 1)),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
                       // Days Header
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: ["M", "T", "W", "T", "F", "S", "S"]
                             .map((d) => Text(d,
                                 style: TextStyle(
+                                    fontSize: 12,
                                     color: Colors.grey.shade600,
                                     fontWeight: FontWeight.bold)))
                             .toList(),
@@ -127,7 +133,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 _isSameDay(cellDate, _selectedDate);
                             final isSameMonth =
                                 cellDate.month == _selectedDate.month;
-                            final hasEvent = state.appointments
+                            final hasEvent = appointmentsProvider.appointments
                                 .any((a) => _isSameDay(a.date, cellDate));
                             final isToday = _isSameDay(cellDate, today);
 
@@ -172,7 +178,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     ),
                                     if (hasEvent)
                                       Positioned(
-                                        bottom: 8,
+                                        bottom: 4,
                                         child: Container(
                                           width: 4,
                                           height: 4,
@@ -249,15 +255,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                       color: Colors.grey.shade500,
                                       fontWeight: FontWeight.w500,
                                       fontSize: 16)),
-                              TextButton(
-                                  onPressed: () => _showAddApptDialog(
-                                      context, state, _selectedDate),
-                                  child: const Text("Add Visit +"))
+                              const SizedBox(
+                                  height: 100), // Push layout upwards
                             ],
                           ),
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.all(32),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 32),
                           itemCount: dailyAppointments.length,
                           addAutomaticKeepAlives: false, // Less memory
                           addRepaintBoundaries: true, // Isolate repaints
@@ -327,6 +332,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(appt.doctorName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
                                                     fontWeight: FontWeight.w600,
                                                     fontSize: 15,
@@ -348,13 +355,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                           constraints: const BoxConstraints(),
                                           tooltip: "Complete Visit",
                                           onPressed: () {
-                                            state.deleteAppointment(appt.id);
+                                            appointmentsProvider
+                                                .deleteAppointment(appt.id);
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(const SnackBar(
                                                     content: Text(
                                                         "Visit marked as complete!")));
                                           }),
-                                      const SizedBox(width: 16),
+                                      const SizedBox(width: 4),
                                       IconButton(
                                           icon: Icon(
                                               Icons.delete_outline_rounded,
@@ -364,7 +372,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                           constraints: const BoxConstraints(),
                                           tooltip: "Delete Visit",
                                           onPressed: () {
-                                            state.deleteAppointment(appt.id);
+                                            appointmentsProvider
+                                                .deleteAppointment(appt.id);
                                           }),
                                     ],
                                   ),
@@ -382,13 +391,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  void _showAddApptDialog(
-      BuildContext context, AppState state, DateTime initialDate) {
+  void _showAddApptDialog(BuildContext context, DoctorsProvider doctorsProvider,
+      AppointmentsProvider appointmentsProvider, DateTime initialDate) {
     final noteCtrl = TextEditingController();
     DateTime selectedDate = initialDate;
     TimeOfDay selectedTime = TimeOfDay.now();
     Doctor? selectedDoc;
-    List<Doctor> allDocs = state.categories.expand((c) => c.doctors).toList();
+    List<Doctor> allDocs =
+        doctorsProvider.categories.expand((c) => c.doctors).toList();
 
     showDialog(
         context: context,
@@ -716,7 +726,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                       selectedDate.day,
                                       selectedTime.hour,
                                       selectedTime.minute);
-                                  state.addAppointment(
+                                  appointmentsProvider.addAppointment(
                                       selectedDoc!.id,
                                       selectedDoc!.name,
                                       finalDateTime,

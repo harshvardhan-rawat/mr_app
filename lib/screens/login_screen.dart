@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../services/auth_service.dart';
 import '../widgets/common_widgets.dart';
 import '../utils.dart';
@@ -18,18 +20,24 @@ class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
   bool _isLoading = false;
   String? _errorMessage;
+
   void _attemptLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() {
         _isLoading = true;
         _errorMessage = null;
       });
+
+      // Validate code against Firebase
       String? error =
           await _authService.loginWithCode(_codeController.text.trim());
-      setState(() {
-        _isLoading = false;
-      });
+
+      setState(() => _isLoading = false);
+
       if (error == null) {
+        // Mark as logged in using AuthProvider
+        await context.read<AuthProvider>().login();
+
         if (mounted) {
           Navigator.pushReplacement(
               context, FadeRoute(page: const DashboardScreen()));
@@ -339,4 +347,3 @@ class _LoginScreenState extends State<LoginScreen> {
                     ]))));
   }
 }
-

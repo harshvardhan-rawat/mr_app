@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../utils/image_helper.dart';
 import '../../models/data_models.dart';
 import '../../providers/app_state.dart';
+import '../../providers/doctors_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/dialogs.dart';
 import '../../utils.dart';
@@ -168,6 +169,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                       child: const Text("Cancel")),
                   ElevatedButton(
                       onPressed: () {
+                        // Update in AppState
                         state.updateDoctorInfo(widget.category.id, doc.id,
                             name: nameCtrl.text,
                             hospital: hospCtrl.text,
@@ -176,6 +178,18 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                             address: addrCtrl.text,
                             dob: dobCtrl.text,
                             imagePath: tempImagePath);
+
+                        // Also sync to DoctorsProvider for dashboard
+                        context.read<DoctorsProvider>().updateDoctorInfo(
+                            widget.category.id, doc.id,
+                            name: nameCtrl.text,
+                            hospital: hospCtrl.text,
+                            phone: phoneCtrl.text,
+                            email: emailCtrl.text,
+                            address: addrCtrl.text,
+                            dob: dobCtrl.text,
+                            imagePath: tempImagePath);
+
                         Navigator.pop(ctx);
                       },
                       child: const Text("Save Changes"))
@@ -220,10 +234,11 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (context, child) {
-          return _tabController.index == 0
+          return (_tabController.index == 0 &&
+                  View.of(context).viewInsets.bottom == 0)
               ? StaggeredItem(
                   index: 2,
-                  child: GlassActionButton(
+                  child: GradientFloatingActionButton(
                     icon: Icons.create_new_folder_rounded,
                     label: "New Folder",
                     onPressed: () => showInputDialog(
@@ -267,7 +282,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                        filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -295,8 +310,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                       decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                              color:
-                                                  Colors.white.withValues(alpha: 0.8),
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.8),
                                               width: 2),
                                           boxShadow: [
                                             BoxShadow(
@@ -463,48 +478,53 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                   ),
                 ),
 
-                // NEW: TAB BAR (Premium Segmented Style)
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 24),
-                  padding: const EdgeInsets.all(4),
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(27),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
-                    boxShadow: [
-                      BoxShadow(
-                          color: const Color(0xFF5B58EB).withValues(alpha: 0.1),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10))
-                    ],
+                StaggeredItem(
+                  index: 1,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.all(4),
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(27),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.6)),
+                      boxShadow: [
+                        BoxShadow(
+                            color:
+                                const Color(0xFF5B58EB).withValues(alpha: 0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10))
+                      ],
+                    ),
+                    child: TabBar(
+                        controller: _tabController,
+                        indicatorSize: TabBarIndicatorSize.tab, // Fill the tab
+                        indicator: BoxDecoration(
+                            gradient: const LinearGradient(colors: [
+                              Color(0xFF5B58EB),
+                              Color(0xFF6B68F0)
+                            ]), // Purple Gradient
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: const Color(0xFF5B58EB)
+                                      .withValues(alpha: 0.4),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 6))
+                            ]),
+                        labelColor: Colors.white,
+                        unselectedLabelColor: Colors.grey.shade800,
+                        labelStyle: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            letterSpacing: 0.5),
+                        dividerColor: Colors.transparent,
+                        tabs: const [
+                          Tab(text: "Presentations"),
+                          Tab(text: "Timeline")
+                        ]),
                   ),
-                  child: TabBar(
-                      controller: _tabController,
-                      indicatorSize: TabBarIndicatorSize.tab, // Fill the tab
-                      indicator: BoxDecoration(
-                          gradient: const LinearGradient(colors: [
-                            Color(0xFF5B58EB),
-                            Color(0xFF6B68F0)
-                          ]), // Purple Gradient
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: [
-                            BoxShadow(
-                                color: const Color(0xFF5B58EB).withValues(alpha: 0.4),
-                                blurRadius: 12,
-                                offset: const Offset(0, 6))
-                          ]),
-                      labelColor: Colors.white,
-                      unselectedLabelColor: Colors.grey.shade800,
-                      labelStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          letterSpacing: 0.5),
-                      dividerColor: Colors.transparent,
-                      tabs: const [
-                        Tab(text: "Presentations"),
-                        Tab(text: "Timeline")
-                      ]),
                 ),
 
                 const SizedBox(height: 24),
@@ -614,145 +634,152 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
             final date = event['date'] as DateTime;
             final isLast = index == events.length - 1;
 
-            return Container(
-              width: 300, // Wider for better proportions
-              margin: const EdgeInsets.only(right: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Date Label (Enhanced Contrast)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Text(
-                      DateFormat('MMM d').format(date).toUpperCase(),
-                      style: TextStyle(
-                          color: Colors.indigo.shade900, // Darker color
-                          fontSize: 13,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2),
+            return StaggeredItem(
+              index: index,
+              child: Container(
+                width: 300, // Wider for better proportions
+                margin: const EdgeInsets.only(right: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Date Label (Enhanced Contrast)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        DateFormat('MMM d').format(date).toUpperCase(),
+                        style: TextStyle(
+                            color: Colors.indigo.shade900, // Darker color
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
 
-                  // 2. Connector Line & Dot (Enhanced)
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6), // Larger dot
-                        decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color:
-                                    (event['color'] as Color).withValues(alpha: 0.5),
-                                width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: (event['color'] as Color)
-                                      .withValues(alpha: 0.3),
-                                  blurRadius: 8)
-                            ]),
-                        child: Icon(event['icon'],
-                            size: 14, color: event['color']),
-                      ),
-                      Expanded(
-                        child: Container(
-                          height: 3, // Thicker line
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(1.5),
-                              gradient: LinearGradient(colors: [
-                                (event['color'] as Color).withValues(alpha: 0.3),
-                                isLast
-                                    ? Colors.transparent
-                                    : Colors.grey.shade300
-                              ])),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 3. The Card (Reduced Height / Padding)
-                  Container(
-                    constraints:
-                        const BoxConstraints(minHeight: 180), // Flexible height
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.all(20), // Slightly reduced padding
-                    decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.9), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                              color: const Color(0xFF5B58EB).withValues(alpha: 0.08),
-                              blurRadius: 20,
-                              offset: const Offset(0, 10)),
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.02),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2))
-                        ]),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min, // Wrap content
+                    // 2. Connector Line & Dot (Enhanced)
+                    Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.all(6), // Larger dot
                           decoration: BoxDecoration(
-                              color: (event['color'] as Color).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8)),
-                          child: Text(
-                            (event['type'] as String).toUpperCase(),
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                                color: event['color']),
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: (event['color'] as Color)
+                                      .withValues(alpha: 0.5),
+                                  width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                    color: (event['color'] as Color)
+                                        .withValues(alpha: 0.3),
+                                    blurRadius: 8)
+                              ]),
+                          child: Icon(event['icon'],
+                              size: 14, color: event['color']),
+                        ),
+                        Expanded(
+                          child: Container(
+                            height: 3, // Thicker line
+                            margin: const EdgeInsets.symmetric(horizontal: 8),
+                            decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(1.5),
+                                gradient: LinearGradient(colors: [
+                                  (event['color'] as Color)
+                                      .withValues(alpha: 0.3),
+                                  isLast
+                                      ? Colors.transparent
+                                      : Colors.grey.shade300
+                                ])),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(event['title'],
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                                height: 1.1,
-                                color: Color(0xFF1A1F36))),
-                        const SizedBox(height: 6),
-                        Text(event['subtitle'],
-                            maxLines: 10, // Increased maxLines
-                            style: TextStyle(
-                                color: Colors.grey.shade700, // Darker text
-                                fontSize: 13, // Slightly smaller
-                                height: 1.3,
-                                fontWeight: FontWeight.w500)),
-                        if ((event['detail'] as String).isNotEmpty) ...[
-                          const SizedBox(
-                              height: 16), // Use SizedBox instead of Spacer
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                                color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border:
-                                    Border.all(color: Colors.grey.shade200)),
-                            child: Text("\"${event['detail']}\"",
-                                maxLines: 4, // Allow more lines
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontStyle: FontStyle.italic,
-                                    color: Colors.grey.shade600)),
-                          )
-                        ]
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+
+                    // 3. The Card (Reduced Height / Padding)
+                    Container(
+                      constraints: const BoxConstraints(
+                          minHeight: 180), // Flexible height
+                      width: double.infinity,
+                      padding:
+                          const EdgeInsets.all(20), // Slightly reduced padding
+                      decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                                color: const Color(0xFF5B58EB)
+                                    .withValues(alpha: 0.08),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10)),
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.02),
+                                blurRadius: 5,
+                                offset: const Offset(0, 2))
+                          ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min, // Wrap content
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                                color: (event['color'] as Color)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              (event['type'] as String).toUpperCase(),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: event['color']),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(event['title'],
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                  height: 1.1,
+                                  color: Color(0xFF1A1F36))),
+                          const SizedBox(height: 6),
+                          Text(event['subtitle'],
+                              maxLines: 10, // Increased maxLines
+                              style: TextStyle(
+                                  color: Colors.grey.shade700, // Darker text
+                                  fontSize: 13, // Slightly smaller
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w500)),
+                          if ((event['detail'] as String).isNotEmpty) ...[
+                            const SizedBox(
+                                height: 16), // Use SizedBox instead of Spacer
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border:
+                                      Border.all(color: Colors.grey.shade200)),
+                              child: Text("\"${event['detail']}\"",
+                                  maxLines: 4, // Allow more lines
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontStyle: FontStyle.italic,
+                                      color: Colors.grey.shade600)),
+                            )
+                          ]
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -791,7 +818,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                   decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.4),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.5))),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.5))),
                   child: Icon(Icons.folder_off_rounded,
                       size: 50, color: Colors.grey.withValues(alpha: 0.5))),
               const SizedBox(height: 20),
@@ -828,14 +856,15 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.6), width: 1.5),
+                            color: Colors.white.withValues(alpha: 0.6),
+                            width: 1.5),
                         boxShadow: [
                           BoxShadow(
                               color: Colors.black.withValues(alpha: 0.03),
@@ -901,5 +930,3 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
         });
   }
 }
-
-

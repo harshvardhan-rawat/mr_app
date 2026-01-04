@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../widgets/in_app_image_picker.dart';
+import '../utils.dart';
 
 /// A helper class for safely picking images.
 /// Uses an in-app picker to avoid Android killing the app.
@@ -73,13 +74,13 @@ class ImageHelper {
     if (path == null || path.isEmpty) return;
 
     try {
-      final File file = File(path);
+      final File file = await getResolvedFile(path);
       if (await file.exists()) {
         await file.delete();
+        debugPrint('Deleted image: ${file.path}');
       }
     } catch (e) {
       debugPrint('ImageHelper.deleteImage error: $e');
     }
   }
 }
-

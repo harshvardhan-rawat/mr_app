@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../providers/app_state.dart';
+import 'package:provider/provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../utils.dart';
 import '../../widgets/common_widgets.dart';
 
 class CompanyProfileView extends StatelessWidget {
-  final AppState state;
-  final Function(BuildContext, AppState) onEditProfile;
+  final Function(BuildContext, SettingsProvider) onEditProfile;
 
-  const CompanyProfileView(
-      {super.key, required this.state, required this.onEditProfile});
+  const CompanyProfileView({super.key, required this.onEditProfile});
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<SettingsProvider>();
     return LayoutBuilder(builder: (context, constraints) {
       final isCompact = constraints.maxWidth < 1000;
       final margin = isCompact ? 20.0 : 32.0;
@@ -54,7 +54,7 @@ class CompanyProfileView extends StatelessWidget {
     });
   }
 
-  Widget _buildIdentityContent(BuildContext context, AppState state) {
+  Widget _buildIdentityContent(BuildContext context, SettingsProvider state) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -132,7 +132,7 @@ class CompanyProfileView extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailsContent(BuildContext context, AppState state) {
+  Widget _buildDetailsContent(BuildContext context, SettingsProvider state) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -204,4 +204,3 @@ class CompanyProfileView extends StatelessWidget {
     );
   }
 }
-

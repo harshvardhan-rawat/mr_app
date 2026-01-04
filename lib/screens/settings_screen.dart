@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../services/auth_service.dart';
-import '../../widgets/common_widgets.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+import '../providers/auth_provider.dart';
+import '../widgets/common_widgets.dart';
 import 'login_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -47,7 +49,12 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       _buildActionTile(context, "Log Out",
                           "Sign out of your account", Icons.logout, () async {
+                        // 1. Mark as logged out in state provider (updates UI immediately)
+                        await context.read<AuthProvider>().logout();
+
+                        // 2. Clear credentials and Firebase session
                         await AuthService().logout();
+
                         if (context.mounted) {
                           Navigator.pushAndRemoveUntil(
                               context,
@@ -124,4 +131,3 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
-

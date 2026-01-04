@@ -260,7 +260,8 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
 
     final List<String> savedPaths = [];
     final appDir = await getApplicationDocumentsDirectory();
-    final imagesDir = Directory('${appDir.path}/images');
+    final imagesFolderName = 'images';
+    final imagesDir = Directory('${appDir.path}/$imagesFolderName');
     await imagesDir.create(recursive: true);
 
     for (int i = 0; i < _selectedPaths.length; i++) {
@@ -268,18 +269,20 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
         final sourceFile = File(_selectedPaths[i]);
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final ext = _selectedPaths[i].split('.').last.toLowerCase();
-        final newPath = '${imagesDir.path}/picked_${timestamp}_$i.$ext';
+        final fileName = 'picked_${timestamp}_$i.$ext';
+        final newPath = '${imagesDir.path}/$fileName';
 
         await sourceFile.copy(newPath);
-        savedPaths.add(newPath);
+        // Save relative path: images/filename.ext
+        savedPaths.add('$imagesFolderName/$fileName');
       } catch (e) {
         debugPrint('Error copying image: $e');
       }
     }
 
     if (mounted) {
-      Navigator.pop(context);
-      Navigator.pop(context, savedPaths);
+      Navigator.pop(context); // Close loading dialog
+      Navigator.pop(context, savedPaths); // Return relative paths
     }
   }
 
@@ -581,4 +584,3 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
     );
   }
 }
-

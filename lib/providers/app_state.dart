@@ -437,44 +437,11 @@ class AppState extends ChangeNotifier {
       _companyLogoPath = prefs.getString('mr_company_logo');
 
       // Inject Demo Images
-      _fixDemoImages();
     } catch (e) {
       _setError("Failed to load data: $e");
     } finally {
       _isLoadingData = false;
       notifyListeners();
-    }
-  }
-
-  void _fixDemoImages() {
-    // Clear images to use default unique avatars
-    _assignImageToDoc("Dr. Rakesh Sharma", null);
-    _assignImageToDoc("Dr. Anjali Gupta", null);
-    _assignImageToDoc("Dr. Mahesh Kumar", null);
-  }
-
-  void _assignImageToDoc(String name, String? path) {
-    for (var cat in _categories) {
-      for (var i = 0; i < cat.doctors.length; i++) {
-        // Overwrite if name matches, regardless of current value (to fix broken paths)
-        if (cat.doctors[i].name == name) {
-          final old = cat.doctors[i];
-          // Only update if it's different to avoid infinite save loops if referenced elsewhere
-          if (old.imagePath != path) {
-            cat.doctors[i] = Doctor(
-                id: old.id,
-                name: old.name,
-                hospital: old.hospital,
-                phone: old.phone,
-                email: old.email,
-                address: old.address,
-                dob: old.dob,
-                imagePath: path,
-                visualAids: old.visualAids);
-            _saveData();
-          }
-        }
-      }
     }
   }
 
@@ -805,4 +772,3 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 }
-

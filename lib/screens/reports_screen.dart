@@ -6,7 +6,10 @@ import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import '../../providers/app_state.dart';
+// New modular providers (fully migrated)
+import '../../providers/reports_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/expenses_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../models/data_models.dart';
 
@@ -24,17 +27,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   // --- EXPORT LOGIC ---
-  Future<void> _exportReports(BuildContext context, AppState state) async {
+  Future<void> _exportReports(BuildContext context) async {
+    // Use new providers
+    final reportsProvider = context.read<ReportsProvider>();
+    final settingsProvider = context.read<SettingsProvider>();
+    final expensesProvider = context.read<ExpensesProvider>();
+
     final buffer = StringBuffer();
     // Export only selected date
-    final dailyReports =
-        state.reports.where((r) => _isSameDay(r.date, _selectedDate)).toList();
+    final dailyReports = reportsProvider.reports
+        .where((r) => _isSameDay(r.date, _selectedDate))
+        .toList();
     final dateStr = DateFormat('EEEE, MMM d, yyyy').format(_selectedDate);
 
     // Header
     buffer.writeln("📋 DAILY VISIT REPORT");
     buffer.writeln("Date: $dateStr");
-    buffer.writeln("MR Name: ${state.userName}");
+    buffer.writeln("MR Name: ${settingsProvider.userName}");
     buffer.writeln("Total Visits: ${dailyReports.length}");
     buffer.writeln("----------------------------------------");
     buffer.writeln("");
@@ -66,8 +75,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     // Expenses
-    final dailyExpenses =
-        state.expenses.where((e) => _isSameDay(e.date, _selectedDate)).toList();
+    final dailyExpenses = expensesProvider.expenses
+        .where((e) => _isSameDay(e.date, _selectedDate))
+        .toList();
 
     if (dailyExpenses.isNotEmpty) {
       buffer.writeln("");
@@ -166,12 +176,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
+    // Use ReportsProvider for data access
+    var reportsProvider = context.watch<ReportsProvider>();
+    final reports = reportsProvider.reports;
 
     // Chart Logic
     List<int> chartData = List.filled(7, 0);
     final now = DateTime.now();
-    for (var r in state.reports) {
+    for (var r in reports) {
       final diff = now.difference(r.date).inDays;
       if (diff >= 0 && diff < 7) {
         chartData[6 - diff]++;
@@ -179,7 +191,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     final dailyReports =
-        state.reports.where((r) => _isSameDay(r.date, _selectedDate)).toList();
+        reports.where((r) => _isSameDay(r.date, _selectedDate)).toList();
 
     return Scaffold(
         extendBodyBehindAppBar: true,
@@ -205,7 +217,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                     final now = DateTime.now();
 
-                    for (var r in state.reports) {
+                    for (var r in reports) {
                       if (r.rating > 0) {
                         totalRating += r.rating;
                         ratedCount++;
@@ -232,22 +244,25 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     // Target for progress bar: let's say 5 minutes (300s) is 100%
                     double avgTimePercent = (avgSeconds / 300).clamp(0.0, 1.0);
 
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 1. Weekly Chart Widget
-                          Expanded(
-                              flex: 2,
-                              child: _buildWeeklyChartCard(
-                                  chartData, state.reports.length)),
-                          const SizedBox(width: 16),
-                          // 2. Circular Stats Widget
-                          Expanded(
-                              flex: 1,
-                              child: _buildStatsCard(
-                                  avgTimeStr, avgTimePercent, avgRating)),
-                        ],
+                    return StaggeredItem(
+                      index: 0,
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Weekly Chart Widget
+                            Expanded(
+                                flex: 2,
+                                child: _buildWeeklyChartCard(
+                                    chartData, reports.length)),
+                            const SizedBox(width: 16),
+                            // 2. Circular Stats Widget
+                            Expanded(
+                                flex: 1,
+                                child: _buildStatsCard(
+                                    avgTimeStr, avgTimePercent, avgRating)),
+                          ],
+                        ),
                       ),
                     );
                   }),
@@ -255,95 +270,100 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   const SizedBox(height: 12),
 
                   // --- Date & Export Header ---
-                  Row(
-                    children: [
-                      const Text("Daily Visits",
-                          style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1A1F36))),
-                      const Spacer(),
-                      // Date Pill
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 4),
-                        decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.6))),
-                        child: Row(
-                          children: [
-                            InkWell(
-                              onTap: () => setState(() => _selectedDate =
-                                  _selectedDate
-                                      .subtract(const Duration(days: 1))),
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle),
-                                child: const Icon(Icons.chevron_left, size: 16),
-                              ),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                  _isSameDay(_selectedDate, DateTime.now())
-                                      ? "Today"
-                                      : DateFormat('MMM d')
-                                          .format(_selectedDate),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: Color(0xFF1A1F36))),
-                            ),
-                            InkWell(
-                              onTap: _isSameDay(_selectedDate, DateTime.now())
-                                  ? null
-                                  : () => setState(() => _selectedDate =
-                                      _selectedDate
-                                          .add(const Duration(days: 1))),
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                    color: _isSameDay(
-                                            _selectedDate, DateTime.now())
-                                        ? Colors.grey.shade200
-                                        : Colors.white,
-                                    shape: BoxShape.circle),
-                                child: Icon(Icons.chevron_right,
-                                    size: 16,
-                                    color: _isSameDay(
-                                            _selectedDate, DateTime.now())
-                                        ? Colors.grey
-                                        : Colors.black),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      // Export Button
-                      ScaleTap(
-                        onPressed: () => _exportReports(context, state),
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
+                  StaggeredItem(
+                    index: 1,
+                    child: Row(
+                      children: [
+                        const Text("Daily Visits",
+                            style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1A1F36))),
+                        const Spacer(),
+                        // Date Pill
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 4),
                           decoration: BoxDecoration(
-                              color: const Color(0xFF1A1F36),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4))
-                              ]),
-                          child: const Icon(Icons.ios_share_rounded,
-                              color: Colors.white, size: 18),
+                              color: Colors.white.withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.6))),
+                          child: Row(
+                            children: [
+                              InkWell(
+                                onTap: () => setState(() => _selectedDate =
+                                    _selectedDate
+                                        .subtract(const Duration(days: 1))),
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle),
+                                  child:
+                                      const Icon(Icons.chevron_left, size: 16),
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                child: Text(
+                                    _isSameDay(_selectedDate, DateTime.now())
+                                        ? "Today"
+                                        : DateFormat('MMM d')
+                                            .format(_selectedDate),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: Color(0xFF1A1F36))),
+                              ),
+                              InkWell(
+                                onTap: _isSameDay(_selectedDate, DateTime.now())
+                                    ? null
+                                    : () => setState(() => _selectedDate =
+                                        _selectedDate
+                                            .add(const Duration(days: 1))),
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                      color: _isSameDay(
+                                              _selectedDate, DateTime.now())
+                                          ? Colors.grey.shade200
+                                          : Colors.white,
+                                      shape: BoxShape.circle),
+                                  child: Icon(Icons.chevron_right,
+                                      size: 16,
+                                      color: _isSameDay(
+                                              _selectedDate, DateTime.now())
+                                          ? Colors.grey
+                                          : Colors.black),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      )
-                    ],
+                        const SizedBox(width: 12),
+                        // Export Button
+                        ScaleTap(
+                          onPressed: () => _exportReports(context),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFF1A1F36),
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.1),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4))
+                                ]),
+                            child: const Icon(Icons.ios_share_rounded,
+                                color: Colors.white, size: 18),
+                          ),
+                        )
+                      ],
+                    ),
                   ),
 
                   const SizedBox(height: 8),
@@ -396,65 +416,70 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   /// Widget A: The Weekly Bar Chart
   Widget _buildWeeklyChartCard(List<int> values, int totalVisits) {
-    // OPTIMIZED: Removed BackdropFilter blur
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border:
-              Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 1),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 12,
-                offset: const Offset(0, 4))
-          ]),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.5), width: 1),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4))
+              ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text("Engagement",
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade500,
-                          letterSpacing: 0.5)),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("$totalVisits",
-                          style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF1A1F36),
-                              height: 1.0)),
-                      const SizedBox(width: 4),
-                      const Text("visits",
+                      Text("Engagement",
                           style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF6B7280))),
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade500,
+                              letterSpacing: 0.5)),
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text("$totalVisits",
+                              style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF1A1F36),
+                                  height: 1.0)),
+                          const SizedBox(width: 4),
+                          const Text("visits",
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF6B7280))),
+                        ],
+                      )
                     ],
-                  )
+                  ),
                 ],
               ),
+              const Spacer(),
+              SizedBox(
+                height: 80,
+                width: double.infinity,
+                child: _WeeklyChart(values: values),
+              )
             ],
           ),
-          const Spacer(),
-          SizedBox(
-            height: 80,
-            width: double.infinity,
-            child: _WeeklyChart(values: values),
-          )
-        ],
+        ),
       ),
     );
   }
@@ -462,39 +487,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// Widget B: The Circular Stats
   Widget _buildStatsCard(
       String timeValue, double timePercent, double avgRating) {
-    // OPTIMIZED: Removed BackdropFilter blur
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border:
-              Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 1),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 12,
-                offset: const Offset(0, 4))
-          ]),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _CircularPercentIndicator(
-            percent: timePercent,
-            label: "Avg Time",
-            value: timeValue,
-            color: const Color(0xFF5B58EB),
-            icon: Icons.timer_outlined,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.5), width: 1),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4))
+              ]),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _CircularPercentIndicator(
+                percent: timePercent,
+                label: "Avg Time",
+                value: timeValue,
+                color: const Color(0xFF5B58EB),
+                icon: Icons.timer_outlined,
+              ),
+              const Divider(height: 24),
+              _CircularPercentIndicator(
+                percent: (avgRating / 5).clamp(0.0, 1.0),
+                label: "Rating",
+                value: avgRating.toStringAsFixed(1),
+                color: Colors.amber,
+                icon: Icons.star_rounded,
+              ),
+            ],
           ),
-          const Divider(height: 24),
-          _CircularPercentIndicator(
-            percent: (avgRating / 5).clamp(0.0, 1.0),
-            label: "Rating",
-            value: avgRating.toStringAsFixed(1),
-            color: Colors.amber,
-            icon: Icons.star_rounded,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -610,8 +640,26 @@ class _WeeklyChart extends StatefulWidget {
   State<_WeeklyChart> createState() => _WeeklyChartState();
 }
 
-class _WeeklyChartState extends State<_WeeklyChart> {
+class _WeeklyChartState extends State<_WeeklyChart>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
   int _touchedIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1500));
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _updateTouch(Offset localPosition, double width) {
     if (width <= 0) return;
@@ -673,6 +721,7 @@ class _WeeklyChartState extends State<_WeeklyChart> {
                     maxVal: maxVal,
                     color: const Color(0xFF5B58EB),
                     touchedIndex: _touchedIndex,
+                    progress: _animation,
                   ),
                 ),
               ),
@@ -711,13 +760,15 @@ class _LineChartPainter extends CustomPainter {
   final int maxVal;
   final Color color;
   final int touchedIndex;
+  final Animation<double> progress;
 
   _LineChartPainter({
     required this.values,
     required this.maxVal,
     required this.color,
     required this.touchedIndex,
-  });
+    required this.progress,
+  }) : super(repaint: progress);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -777,20 +828,39 @@ class _LineChartPainter extends CustomPainter {
     fillPath.lineTo(points.last.dx, h); // To bottom-right
     fillPath.close();
 
-    canvas.drawPath(fillPath, fillPaint);
-    canvas.drawPath(path, paint);
-
-    // Draw dots
+    // Draw dots only when animation finished or mostly finished
     final dotPaint = Paint()..color = Colors.white;
     final dotBorderPaint = Paint()
       ..color = color
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
 
-    for (int i = 0; i < points.length; i++) {
-      final p = points[i];
-      canvas.drawCircle(p, 4, dotPaint);
-      canvas.drawCircle(p, 4, dotBorderPaint);
+    if (progress.value < 1.0) {
+      // Calculate total length
+      final metrics = path.computeMetrics();
+      final drewPath = Path();
+      for (final metric in metrics) {
+        drewPath.addPath(
+            metric.extractPath(0, metric.length * progress.value), Offset.zero);
+      }
+      canvas.drawPath(drewPath, paint);
+
+      // We don't draw fill or dots until mostly done/or clip it.
+      // SImple approach: Clip the fill
+      canvas.save();
+      canvas.clipRect(
+          Rect.fromLTWH(0, 0, size.width * progress.value, size.height));
+      canvas.drawPath(fillPath, fillPaint);
+      canvas.restore();
+    } else {
+      canvas.drawPath(fillPath, fillPaint);
+      canvas.drawPath(path, paint);
+
+      for (int i = 0; i < points.length; i++) {
+        final p = points[i];
+        canvas.drawCircle(p, 4, dotPaint);
+        canvas.drawCircle(p, 4, dotBorderPaint);
+      }
     }
 
     // Draw Touched Indicator
@@ -894,11 +964,18 @@ class _CircularPercentIndicator extends StatelessWidget {
                 color: Colors.grey.shade200,
                 strokeWidth: 4,
               ),
-              CircularProgressIndicator(
-                value: percent,
-                color: color,
-                strokeWidth: 4,
-                strokeCap: StrokeCap.round,
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: percent),
+                duration: const Duration(milliseconds: 1200),
+                curve: Curves.easeOutQuart,
+                builder: (context, value, _) {
+                  return CircularProgressIndicator(
+                    value: value,
+                    color: color,
+                    strokeWidth: 4,
+                    strokeCap: StrokeCap.round,
+                  );
+                },
               ),
               Center(
                   child: Icon(icon,

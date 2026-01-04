@@ -2,30 +2,42 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
-import '../../providers/app_state.dart';
+import 'package:provider/provider.dart';
+// New modular providers (fully migrated)
+import '../../providers/doctors_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../providers/appointments_provider.dart';
+import '../../providers/reports_provider.dart';
+import '../../providers/navigation_provider.dart';
 import '../../widgets/common_widgets.dart';
 
 class CRMDashboard extends StatelessWidget {
-  final AppState state;
-  const CRMDashboard({super.key, required this.state});
+  const CRMDashboard({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // Use modular providers
+    final doctorsProvider = context.watch<DoctorsProvider>();
+    final inventoryProvider = context.watch<InventoryProvider>();
+    final appointmentsProvider = context.watch<AppointmentsProvider>();
+    final navigationProvider = context.read<NavigationProvider>();
+
     final now = DateTime.now();
     final startOfToday = DateTime(now.year, now.month, now.day);
-    final todayCount = state.appointments
+    final todayCount = appointmentsProvider.appointments
         .where((a) =>
             a.date.year == now.year &&
             a.date.month == now.month &&
             a.date.day == now.day)
         .length;
-    final displayVisits =
-        state.appointments.where((a) => a.date.isAfter(startOfToday)).toList();
+    final displayVisits = appointmentsProvider.appointments
+        .where((a) => a.date.isAfter(startOfToday))
+        .toList();
 
     // Reusable Cards
     final cardCoveredDoctors = CRMStatCard(
         title: "Covered Doctors",
-        value: "${state.totalDoctors}",
+        value: "${doctorsProvider.totalDoctors}",
         subtitle: "Target Territory",
         icon: Icons.person_pin_circle_outlined,
         gradientColors: const [Color(0xFF5C6BC0), Color(0xFF7986CB)]);
@@ -39,7 +51,7 @@ class CRMDashboard extends StatelessWidget {
 
     final cardInventory = CRMStatCard(
         title: "Inventory",
-        value: "${state.inventory.length}",
+        value: "${inventoryProvider.inventory.length}",
         subtitle: "Items in Stock",
         icon: Icons.inventory_2_outlined,
         gradientColors: const [Color(0xFF42A5F5), Color(0xFF64B5F6)]);
@@ -111,7 +123,8 @@ class CRMDashboard extends StatelessWidget {
                                         fontSize: isCompactHeight ? 16 : 18,
                                         color: const Color(0xFF1A1F36))),
                                 InkWell(
-                                  onTap: () => state.setView('schedule'),
+                                  onTap: () =>
+                                      navigationProvider.setView('schedule'),
                                   child: const Text("View Calendar",
                                       style: TextStyle(
                                           color: Color(0xFF5B58EB),
@@ -123,7 +136,7 @@ class CRMDashboard extends StatelessWidget {
                             SizedBox(height: isCompactHeight ? 10 : 16),
                             Expanded(
                               child: displayVisits.isEmpty
-                                  ? _buildEmptyState(state)
+                                  ? _buildEmptyState(navigationProvider)
                                   : ListView.builder(
                                       physics:
                                           const AlwaysScrollableScrollPhysics(),
@@ -138,7 +151,8 @@ class CRMDashboard extends StatelessWidget {
                                             "${appt.date.day}/${appt.date.month} @ $timeStr • ${appt.notes}",
                                             const Color(0xFFE3F2FD),
                                             const Color(0xFF1976D2),
-                                            () => state.setView('doctors'));
+                                            () => navigationProvider
+                                                .setView('doctors'));
                                       },
                                     ),
                             ),
@@ -175,11 +189,11 @@ class CRMDashboard extends StatelessWidget {
                               ],
                             ),
                             SizedBox(height: isCompactHeight ? 10 : 16),
-                            Expanded(
+                            const Expanded(
                               child: Padding(
-                                padding: const EdgeInsets.only(
+                                padding: EdgeInsets.only(
                                     top: 16.0, right: 16.0, bottom: 8.0),
-                                child: WeeklyActivityChart(state: state),
+                                child: WeeklyActivityChart(),
                               ),
                             )
                           ],
@@ -196,7 +210,7 @@ class CRMDashboard extends StatelessWidget {
     });
   }
 
-  Widget _buildEmptyState(AppState state) {
+  Widget _buildEmptyState(NavigationProvider navigationProvider) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -210,7 +224,7 @@ class CRMDashboard extends StatelessWidget {
                   color: Colors.grey.shade500, fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           ElevatedButton(
-              onPressed: () => state.setView('schedule'),
+              onPressed: () => navigationProvider.setView('schedule'),
               style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: const Color(0xFF5B58EB),
@@ -251,7 +265,8 @@ class CRMDashboard extends StatelessWidget {
                 decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.4))),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.4))),
                 child: Row(
                   children: [
                     Container(
@@ -334,8 +349,8 @@ class _GlassQuickActionButtonState extends State<GlassQuickActionButton> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF5B58EB)
-                    .withValues(alpha: _isHovered ? 0.2 : (_isPressed ? 0.1 : 0.05)),
+                color: const Color(0xFF5B58EB).withValues(
+                    alpha: _isHovered ? 0.2 : (_isPressed ? 0.1 : 0.05)),
                 blurRadius: _isHovered ? 15 : 10,
                 offset: _isPressed ? const Offset(0, 2) : const Offset(0, 4),
               )
@@ -376,19 +391,37 @@ class _GlassQuickActionButtonState extends State<GlassQuickActionButton> {
   }
 }
 
-class WeeklyActivityChart extends StatelessWidget {
-  final AppState state;
-  const WeeklyActivityChart({super.key, required this.state});
+class WeeklyActivityChart extends StatefulWidget {
+  const WeeklyActivityChart({super.key});
+
+  @override
+  State<WeeklyActivityChart> createState() => _WeeklyActivityChartState();
+}
+
+class _WeeklyActivityChartState extends State<WeeklyActivityChart> {
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Trigger animation after build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setState(() {
+        _isPlaying = true;
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final reportsProvider = context.watch<ReportsProvider>();
     final Map<int, int> counts = {};
     final now = DateTime.now();
     for (int i = 0; i < 7; i++) {
       counts[i] = 0;
     }
 
-    for (var r in state.reports) {
+    for (var r in reportsProvider.reports) {
       final diff = now.difference(r.date).inDays;
       if (diff >= 0 && diff < 7) {
         int graphIndex = 6 - diff;
@@ -398,10 +431,15 @@ class WeeklyActivityChart extends StatelessWidget {
       }
     }
 
+    // Calculate dynamic MaxY rounded up to nearest 5
+    double maxVal = counts.values.reduce((a, b) => a > b ? a : b).toDouble();
+    double maxY = ((maxVal + 5) / 5).ceil() * 5.0;
+
     final barGroups = List.generate(7, (i) {
+      final yValue = _isPlaying ? counts[i]!.toDouble() : 0.0;
       return BarChartGroupData(x: i, barRods: [
         BarChartRodData(
-            toY: counts[i]!.toDouble(),
+            toY: yValue,
             gradient: const LinearGradient(
               colors: [Color(0xFF8B88F7), Color(0xFF5B58EB)],
               begin: Alignment.topCenter,
@@ -410,23 +448,19 @@ class WeeklyActivityChart extends StatelessWidget {
             width: 18,
             backDrawRodData: BackgroundBarChartRodData(
               show: true,
-              toY: (counts.values.reduce((a, b) => a > b ? a : b) + 5)
-                  .toDouble(),
+              toY: maxY,
               color: const Color(0xFF5B58EB).withValues(alpha: 0.05),
             ),
             borderRadius: BorderRadius.circular(8))
       ]);
     });
 
-    // Calculate dynamic MaxY rounded up to nearest 5
-    double maxVal = counts.values.reduce((a, b) => a > b ? a : b).toDouble();
-    double maxY = ((maxVal + 5) / 5).ceil() * 5.0;
-
     return BarChart(
       BarChartData(
         barGroups: barGroups,
         alignment: BarChartAlignment.spaceBetween,
         maxY: maxY,
+        minY: 0,
         barTouchData: BarTouchData(
           enabled: true,
           touchTooltipData: BarTouchTooltipData(
@@ -510,8 +544,8 @@ class WeeklyActivityChart extends StatelessWidget {
         ),
         borderData: FlBorderData(show: false),
       ),
+      swapAnimationDuration: const Duration(milliseconds: 800),
+      swapAnimationCurve: Curves.easeOutCubic,
     );
   }
 }
-
-

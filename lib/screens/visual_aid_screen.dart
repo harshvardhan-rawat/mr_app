@@ -39,42 +39,70 @@ class VisualAidDetailScreen extends StatefulWidget {
 
 class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
   void _startPresentation(BuildContext context, VisualAid aid) async {
-    if (aid.slidePaths.isNotEmpty) {
-      showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => const Center(
-              child: CircularProgressIndicator(color: Colors.white)));
-      double? lat, lng;
-      try {
-        LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        if (permission == LocationPermission.whileInUse ||
-            permission == LocationPermission.always) {
-          Position position = await Geolocator.getCurrentPosition(
-              desiredAccuracy: LocationAccuracy.high);
-          lat = position.latitude;
-          lng = position.longitude;
-        }
-      } catch (e) {
-        debugPrint("Loc error: $e");
-      }
-      if (context.mounted) {
-        Navigator.pop(context);
-        Navigator.push(
-            context,
-            FadeRoute(
-                page: SlideshowPlayer(
-                    visualAid: aid,
-                    doctorName: widget.doctor.name,
-                    latitude: lat,
-                    longitude: lng)));
-      }
-    } else {
+    if (aid.slidePaths.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Add some slides first!")));
+      return;
+    }
+
+    // Show slide selection dialog
+    final List<int>? selectedIndices = await showDialog<List<int>>(
+      context: context,
+      builder: (ctx) => _SlideSelectionDialog(visualAid: aid),
+    );
+
+    if (selectedIndices == null || selectedIndices.isEmpty) return;
+
+    // Filter slides based on selection
+    final filteredPaths = <String>[];
+    final filteredNames = <String>[];
+    for (int i in selectedIndices) {
+      filteredPaths.add(aid.slidePaths[i]);
+      filteredNames.add(aid.slideNames[i]);
+    }
+
+    final filteredAid = VisualAid(
+      id: aid.id,
+      name: aid.name,
+      slidePaths: filteredPaths,
+      slideNames: filteredNames,
+    );
+
+    // Show loading and get location
+    if (!context.mounted) return;
+    showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(
+            child: CircularProgressIndicator(color: Colors.white)));
+
+    double? lat, lng;
+    try {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        Position position = await Geolocator.getCurrentPosition(
+            desiredAccuracy: LocationAccuracy.high);
+        lat = position.latitude;
+        lng = position.longitude;
+      }
+    } catch (e) {
+      debugPrint("Loc error: $e");
+    }
+
+    if (context.mounted) {
+      Navigator.pop(context);
+      Navigator.push(
+          context,
+          FadeRoute(
+              page: SlideshowPlayer(
+                  visualAid: filteredAid,
+                  doctorName: widget.doctor.name,
+                  latitude: lat,
+                  longitude: lng)));
     }
   }
 
@@ -101,7 +129,8 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
               child: Container(
                 padding: const EdgeInsets.all(20),
                 child: Image(
-                  image: getUniversalImageProvider(imagePath),
+                  image: getUniversalImageProvider(imagePath,
+                      width: 4000, height: 4000),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),
@@ -338,7 +367,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                                               image: DecorationImage(
                                                                   image:
                                                                       getUniversalImageProvider(currentAid.slidePaths[index]),
-                                                                  fit: BoxFit.cover),
+                                                                  fit: BoxFit.fill),
                                                               boxShadow: [
                                                             BoxShadow(
                                                                 color: Colors
@@ -425,21 +454,22 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                         })),
                               );
                             }),
-                        Positioned(
-                          bottom: 20,
-                          right: 20,
-                          child: StaggeredItem(
-                            index: 2,
-                            child: GlassActionButton(
-                              icon: Icons.cloud_upload_rounded,
-                              label: "Upload Slides",
-                              onPressed: () {
-                                state.addSlide(context, widget.category.id,
-                                    widget.doctor.id, widget.visualAid.id);
-                              },
+                        if (View.of(context).viewInsets.bottom == 0)
+                          Positioned(
+                            bottom: 20,
+                            right: 20,
+                            child: StaggeredItem(
+                              index: 2,
+                              child: GradientFloatingActionButton(
+                                icon: Icons.cloud_upload_rounded,
+                                label: "Upload Slides",
+                                onPressed: () {
+                                  state.addSlide(context, widget.category.id,
+                                      widget.doctor.id, widget.visualAid.id);
+                                },
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -453,3 +483,111 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
   }
 }
 
+/// Dialog for selecting which slides to present
+class _SlideSelectionDialog extends StatefulWidget {
+  final VisualAid visualAid;
+  const _SlideSelectionDialog({required this.visualAid});
+
+  @override
+  State<_SlideSelectionDialog> createState() => _SlideSelectionDialogState();
+}
+
+class _SlideSelectionDialogState extends State<_SlideSelectionDialog> {
+  late List<bool> _selected;
+  bool _allSelected = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = List.generate(widget.visualAid.slidePaths.length, (_) => true);
+  }
+
+  void _toggleAll(bool? value) {
+    setState(() {
+      _allSelected = value ?? false;
+      _selected = List.generate(_selected.length, (_) => _allSelected);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("Select Slides to Present",
+          style: TextStyle(fontWeight: FontWeight.bold)),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: 400,
+        child: Column(
+          children: [
+            CheckboxListTile(
+              title: const Text("Select All",
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              value: _allSelected,
+              onChanged: _toggleAll,
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            const Divider(),
+            Expanded(
+              child: ListView.builder(
+                itemCount: widget.visualAid.slidePaths.length,
+                itemBuilder: (ctx, index) {
+                  return ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(
+                        width: 80,
+                        height: 50,
+                        child: getUniversalImage(
+                            widget.visualAid.slidePaths[index],
+                            fit: BoxFit.cover),
+                      ),
+                    ),
+                    title: Text(
+                      widget.visualAid.slideNames[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text("Slide ${index + 1}",
+                        style: TextStyle(
+                            color: Colors.grey.shade500, fontSize: 12)),
+                    trailing: Checkbox(
+                      value: _selected[index],
+                      onChanged: (val) {
+                        setState(() {
+                          _selected[index] = val ?? false;
+                          _allSelected = _selected.every((s) => s);
+                        });
+                      },
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _selected[index] = !_selected[index];
+                        _allSelected = _selected.every((s) => s);
+                      });
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            List<int> indices = [];
+            for (int i = 0; i < _selected.length; i++) {
+              if (_selected[i]) indices.add(i);
+            }
+            Navigator.pop(context, indices);
+          },
+          child: const Text("Start Presentation"),
+        ),
+      ],
+    );
+  }
+}
