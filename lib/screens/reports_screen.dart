@@ -215,17 +215,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     int totalDuration = 0;
                     int visitCount = 0;
 
-                    final now = DateTime.now();
-
-                    for (var r in reports) {
+                    for (var r in dailyReports) {
                       if (r.rating > 0) {
                         totalRating += r.rating;
                         ratedCount++;
                       }
-                      if (_isSameDay(r.date, now)) {
-                        totalDuration += r.durationSeconds;
-                        visitCount++;
-                      }
+                      // All reports in dailyReports are for the selected day
+                      totalDuration += r.durationSeconds;
+                      visitCount++;
                     }
                     double avgRating =
                         ratedCount == 0 ? 0 : totalRating / ratedCount;
@@ -869,6 +866,8 @@ class _LineChartPainter extends CustomPainter {
       final val = values[touchedIndex];
 
       // Highlight line
+      // Highlight line - Removed per user request
+      /*
       canvas.drawLine(
         Offset(p.dx, h),
         Offset(p.dx, p.dy),
@@ -878,6 +877,7 @@ class _LineChartPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..maskFilter = const MaskFilter.blur(BlurStyle.solid, 2),
       );
+      */
 
       // Highlight dot
       canvas.drawCircle(p, 6, dotPaint);

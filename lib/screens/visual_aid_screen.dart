@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../models/data_models.dart';
-import '../../providers/app_state.dart';
+import '../../providers/doctors_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/dialogs.dart';
 import '../../utils.dart';
@@ -100,6 +100,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
           FadeRoute(
               page: SlideshowPlayer(
                   visualAid: filteredAid,
+                  doctorId: widget.doctor.id,
                   doctorName: widget.doctor.name,
                   latitude: lat,
                   longitude: lng)));
@@ -159,13 +160,13 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
+    var doctorsProvider = context.watch<DoctorsProvider>();
     Category currentCat;
     Doctor currentDoc;
     VisualAid currentAid;
     try {
-      currentCat =
-          state.categories.firstWhere((c) => c.id == widget.category.id);
+      currentCat = doctorsProvider.categories
+          .firstWhere((c) => c.id == widget.category.id);
       currentDoc =
           currentCat.doctors.firstWhere((d) => d.id == widget.doctor.id);
       currentAid =
@@ -329,7 +330,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                         onWillAcceptWithDetails: (details) =>
                                             details.data != index,
                                         onAcceptWithDetails: (details) =>
-                                            state.swapSlides(
+                                            doctorsProvider.swapSlides(
                                                 widget.category.id,
                                                 widget.doctor.id,
                                                 widget.visualAid.id,
@@ -384,19 +385,37 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                                       top: 6,
                                                       right: 6,
                                                       child: GestureDetector(
-                                                          onTap: () => state.removeSlide(
-                                                              widget
-                                                                  .category.id,
-                                                              widget.doctor.id,
-                                                              widget
-                                                                  .visualAid.id,
-                                                              index),
+                                                          onTap: () =>
+                                                              showDialog(
+                                                                  context:
+                                                                      context,
+                                                                  builder: (ctx) =>
+                                                                      AlertDialog(
+                                                                        title: const Text(
+                                                                            "Delete Slide?"),
+                                                                        content:
+                                                                            Text("Are you sure you want to delete \"${currentAid.slideNames[index]}\"?"),
+                                                                        actions: [
+                                                                          TextButton(
+                                                                              onPressed: () => Navigator.pop(ctx),
+                                                                              child: const Text("Cancel")),
+                                                                          TextButton(
+                                                                              onPressed: () {
+                                                                                doctorsProvider.removeSlide(widget.category.id, widget.doctor.id, widget.visualAid.id, index);
+                                                                                Navigator.pop(ctx);
+                                                                              },
+                                                                              child: const Text("Delete", style: TextStyle(color: Colors.red))),
+                                                                        ],
+                                                                      )),
                                                           child: Container(
-                                                              padding: const EdgeInsets.all(
-                                                                  4),
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .all(4),
                                                               decoration: BoxDecoration(
-                                                                  color: Colors.white
-                                                                      .withValues(alpha: 0.9),
+                                                                  color: Colors
+                                                                      .white
+                                                                      .withValues(
+                                                                          alpha: 0.9),
                                                                   shape: BoxShape.circle,
                                                                   boxShadow: [
                                                                     BoxShadow(
@@ -405,7 +424,12 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                                                             .withValues(alpha: 0.1),
                                                                         blurRadius: 4)
                                                                   ]),
-                                                              child: const Icon(Icons.close_rounded, size: 16, color: Colors.red))))
+                                                              child: const Icon(
+                                                                  Icons
+                                                                      .close_rounded,
+                                                                  size: 16,
+                                                                  color: Colors
+                                                                      .red))))
                                                 ]),
                                               ),
                                               const SizedBox(height: 8),
@@ -413,12 +437,13 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                                 onTap: () => showInputDialog(
                                                     context,
                                                     "Rename Slide",
-                                                    (val) => state.renameSlide(
-                                                        widget.category.id,
-                                                        widget.doctor.id,
-                                                        widget.visualAid.id,
-                                                        index,
-                                                        val),
+                                                    (val) => doctorsProvider
+                                                        .renameSlide(
+                                                            widget.category.id,
+                                                            widget.doctor.id,
+                                                            widget.visualAid.id,
+                                                            index,
+                                                            val),
                                                     initialValue: currentAid
                                                         .slideNames[index]),
                                                 borderRadius:
@@ -464,8 +489,11 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                                 icon: Icons.cloud_upload_rounded,
                                 label: "Upload Slides",
                                 onPressed: () {
-                                  state.addSlide(context, widget.category.id,
-                                      widget.doctor.id, widget.visualAid.id);
+                                  doctorsProvider.addSlide(
+                                      context,
+                                      widget.category.id,
+                                      widget.doctor.id,
+                                      widget.visualAid.id);
                                 },
                               ),
                             ),

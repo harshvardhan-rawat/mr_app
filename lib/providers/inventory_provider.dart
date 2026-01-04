@@ -23,9 +23,9 @@ class InventoryProvider extends ChangeNotifier {
   int get lowStockCount =>
       _inventory.where((item) => item.quantity < 20).length;
 
-  /// Get actual list of low stock items (quantity < 5)
+  /// Get actual list of low stock items (quantity < 20)
   List<InventoryItem> get lowStockItems =>
-      _inventory.where((item) => item.quantity < 5).toList();
+      _inventory.where((item) => item.quantity < 20).toList();
 
   /// Get items by type
   List<InventoryItem> getItemsByType(String type) {
@@ -64,22 +64,9 @@ class InventoryProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default inventory for first-time users
+  /// Get default inventory for first-time users (empty for production)
   List<InventoryItem> _getDefaultInventory() {
-    return [
-      InventoryItem(
-          id: 'i1', name: 'Amoxicillin 500mg', quantity: 120, type: 'Tablet'),
-      InventoryItem(
-          id: 'i2', name: 'Cough Syrup 100ml', quantity: 45, type: 'Syrup'),
-      InventoryItem(
-          id: 'i3', name: 'Azithromycin 250mg', quantity: 60, type: 'Tablet'),
-      InventoryItem(
-          id: 'i4', name: 'Multivitamin Caps', quantity: 200, type: 'Capsule'),
-      InventoryItem(
-          id: 'i5', name: 'Pain Relief Gel', quantity: 30, type: 'Gel'),
-      InventoryItem(
-          id: 'i6', name: 'Paracetamol Inj.', quantity: 15, type: 'Injection'),
-    ];
+    return []; // Start fresh - no demo data
   }
 
   /// Save inventory to SharedPreferences

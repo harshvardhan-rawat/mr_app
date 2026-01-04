@@ -75,22 +75,9 @@ class AppointmentsProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default appointments for first-time users
+  /// Get default appointments for first-time users (empty for production)
   List<Appointment> _getDefaultAppointments() {
-    return [
-      Appointment(
-          id: 'a1',
-          doctorId: 'd1',
-          doctorName: 'Dr. Rakesh Sharma',
-          date: DateTime.now().add(const Duration(hours: 4)),
-          notes: 'Follow up on samples'),
-      Appointment(
-          id: 'a2',
-          doctorId: 'd2',
-          doctorName: 'Dr. Anjali Gupta',
-          date: DateTime.now().add(const Duration(days: 1, hours: 10)),
-          notes: 'New product demo'),
-    ];
+    return []; // Start fresh - no demo data
   }
 
   /// Save appointments to SharedPreferences
@@ -122,6 +109,13 @@ class AppointmentsProvider extends ChangeNotifier {
   /// Delete an appointment
   void deleteAppointment(String id) {
     _appointments.removeWhere((a) => a.id == id);
+    _saveData();
+    notifyListeners();
+  }
+
+  /// Delete all appointments for a specific doctor
+  void deleteAppointmentsForDoctor(String doctorId) {
+    _appointments.removeWhere((a) => a.doctorId == doctorId);
     _saveData();
     notifyListeners();
   }

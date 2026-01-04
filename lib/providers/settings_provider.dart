@@ -5,11 +5,11 @@ import '../utils/image_helper.dart';
 /// Provider for user settings and profile information.
 /// Handles theme colors, company info, and user preferences.
 class SettingsProvider extends ChangeNotifier {
-  String _companyName = "Visual Pro";
-  String _userName = "Rahul Verma";
-  String _contactEmail = "contact@visualpro.com";
-  String _contactPhone = "+91 98765 43210";
-  String _location = "Mumbai, India";
+  String _companyName = "";
+  String _userName = "";
+  String _contactEmail = "";
+  String _contactPhone = "";
+  String _location = "";
   String? _companyLogoPath;
   Color _primaryColor = const Color(0xFF5B58EB); // Royal Purple
   bool _isLoading = true;
@@ -36,12 +36,11 @@ class SettingsProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      _companyName = prefs.getString('mr_company_name') ?? "Visual Pro";
-      _userName = prefs.getString('mr_user_name') ?? "Rahul Verma";
-      _contactEmail =
-          prefs.getString('mr_contact_email') ?? "contact@visualpro.com";
-      _contactPhone = prefs.getString('mr_contact_phone') ?? "+91 98765 43210";
-      _location = prefs.getString('mr_location') ?? "Mumbai, India";
+      _companyName = prefs.getString('mr_company_name') ?? "";
+      _userName = prefs.getString('mr_user_name') ?? "";
+      _contactEmail = prefs.getString('mr_contact_email') ?? "";
+      _contactPhone = prefs.getString('mr_contact_phone') ?? "";
+      _location = prefs.getString('mr_location') ?? "";
       _companyLogoPath = prefs.getString('mr_company_logo');
 
       // Load theme color if saved

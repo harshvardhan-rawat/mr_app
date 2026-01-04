@@ -100,152 +100,9 @@ class ReportsProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default dummy reports for demo
+  /// Get default reports for first-time users (empty for production)
   List<CallReport> _getDefaultDummyReports() {
-    final now = DateTime.now();
-    return [
-      // Today (3 reports)
-      CallReport(
-          id: 'd1',
-          doctorName: 'Dr. Rakesh Sharma',
-          visualAidName: 'Knee Replacement',
-          date: now.subtract(const Duration(hours: 2)),
-          durationSeconds: 300,
-          rating: 5,
-          latitude: 19.07,
-          longitude: 72.87),
-      CallReport(
-          id: 'd2',
-          doctorName: 'Dr. Anjali Gupta',
-          visualAidName: 'Antibiotics',
-          date: now.subtract(const Duration(hours: 5)),
-          durationSeconds: 120,
-          rating: 4,
-          latitude: 19.08,
-          longitude: 72.88),
-      CallReport(
-          id: 'd3',
-          doctorName: 'Dr. Mahesh Kumar',
-          visualAidName: 'Heart Health',
-          date: now.subtract(const Duration(hours: 1)),
-          durationSeconds: 450,
-          rating: 5,
-          latitude: 19.06,
-          longitude: 72.89),
-      // Yesterday (2 reports)
-      CallReport(
-          id: 'd4',
-          doctorName: 'Dr. Neha Singh',
-          visualAidName: 'Pain Management',
-          date: now.subtract(const Duration(days: 1, hours: 3)),
-          durationSeconds: 240,
-          rating: 4,
-          latitude: 19.05,
-          longitude: 72.86),
-      CallReport(
-          id: 'd5',
-          doctorName: 'Dr. Rakesh Sharma',
-          visualAidName: 'Post-Op',
-          date: now.subtract(const Duration(days: 1, hours: 6)),
-          durationSeconds: 180,
-          rating: 3,
-          latitude: 19.07,
-          longitude: 72.87),
-      // 2 Days Ago (4 reports)
-      CallReport(
-          id: 'd6',
-          doctorName: 'Dr. Anjali Gupta',
-          visualAidName: 'Pediatric Care',
-          date: now.subtract(const Duration(days: 2, hours: 2)),
-          durationSeconds: 320,
-          rating: 5,
-          latitude: 19.08,
-          longitude: 72.88),
-      CallReport(
-          id: 'd7',
-          doctorName: 'Dr. Mahesh Kumar',
-          visualAidName: 'Cardio Support',
-          date: now.subtract(const Duration(days: 2, hours: 4)),
-          durationSeconds: 200,
-          rating: 4,
-          latitude: 19.06,
-          longitude: 72.89),
-      CallReport(
-          id: 'd8',
-          doctorName: 'Dr. Suresh Patil',
-          visualAidName: 'General Checkup',
-          date: now.subtract(const Duration(days: 2, hours: 5)),
-          durationSeconds: 150,
-          rating: 3,
-          latitude: 19.04,
-          longitude: 72.90),
-      CallReport(
-          id: 'd9',
-          doctorName: 'Dr. Rakesh Sharma',
-          visualAidName: 'Follow Up',
-          date: now.subtract(const Duration(days: 2, hours: 1)),
-          durationSeconds: 100,
-          rating: 5,
-          latitude: 19.07,
-          longitude: 72.87),
-      // 3 Days Ago (1 report)
-      CallReport(
-          id: 'd10',
-          doctorName: 'Dr. Neha Singh',
-          visualAidName: 'Supplements',
-          date: now.subtract(const Duration(days: 3, hours: 2)),
-          durationSeconds: 400,
-          rating: 5,
-          latitude: 19.05,
-          longitude: 72.86),
-      // 5 Days Ago (3 reports)
-      CallReport(
-          id: 'd11',
-          doctorName: 'Dr. Mahesh Kumar',
-          visualAidName: 'BP Monitor',
-          date: now.subtract(const Duration(days: 5, hours: 3)),
-          durationSeconds: 280,
-          rating: 4,
-          latitude: 19.06,
-          longitude: 72.89),
-      CallReport(
-          id: 'd12',
-          doctorName: 'Dr. Anjali Gupta',
-          visualAidName: 'Vaccination',
-          date: now.subtract(const Duration(days: 5, hours: 5)),
-          durationSeconds: 190,
-          rating: 4,
-          latitude: 19.08,
-          longitude: 72.88),
-      CallReport(
-          id: 'd13',
-          doctorName: 'Dr. Rakesh Sharma',
-          visualAidName: 'Surgery Prep',
-          date: now.subtract(const Duration(days: 5, hours: 1)),
-          durationSeconds: 600,
-          rating: 5,
-          latitude: 19.07,
-          longitude: 72.87),
-      // 6 Days Ago (2 reports)
-      CallReport(
-          id: 'd14',
-          doctorName: 'Dr. Suresh Patil',
-          visualAidName: 'Ortho Check',
-          date: now.subtract(const Duration(days: 6, hours: 2)),
-          durationSeconds: 220,
-          rating: 3,
-          latitude: 19.04,
-          longitude: 72.90),
-      CallReport(
-          id: 'd15',
-          doctorName: 'Dr. Neha Singh',
-          visualAidName: 'Consultation',
-          date: now.subtract(const Duration(days: 6, hours: 4)),
-          durationSeconds: 300,
-          rating: 4,
-          latitude: 19.05,
-          longitude: 72.86),
-    ];
+    return []; // Start fresh - no demo data
   }
 
   /// Save reports to SharedPreferences
@@ -277,6 +134,20 @@ class ReportsProvider extends ChangeNotifier {
   /// Delete a specific report
   void deleteReport(String id) {
     _reports.removeWhere((r) => r.id == id);
+    _saveData();
+    notifyListeners();
+  }
+
+  /// Delete all reports for a specific doctor (by ID, with name fallback for legacy data)
+  void deleteReportsForDoctor(String doctorId, {String? doctorName}) {
+    _reports.removeWhere((r) {
+      // Prefer ID match, fallback to name for old reports without doctorId
+      if (r.doctorId.isNotEmpty) {
+        return r.doctorId == doctorId;
+      }
+      // Legacy fallback: match by name if no doctorId stored
+      return doctorName != null && r.doctorName == doctorName;
+    });
     _saveData();
     notifyListeners();
   }

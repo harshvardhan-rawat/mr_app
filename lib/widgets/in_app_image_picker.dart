@@ -37,20 +37,28 @@ class InAppImagePicker extends StatefulWidget {
 class _Album {
   final String name;
   final String path;
-  final List<File> images;
+  final List<_ImageItem> images;
   File? thumbnail;
 
   _Album({required this.name, required this.path, required this.images}) {
     if (images.isNotEmpty) {
-      thumbnail = images.first;
+      thumbnail = images.first.file;
     }
   }
+}
+
+// Store file with cached modification time for faster sorting
+class _ImageItem {
+  final File file;
+  final DateTime modifiedTime;
+
+  _ImageItem(this.file, this.modifiedTime);
 }
 
 class _InAppImagePickerState extends State<InAppImagePicker> {
   List<_Album> _albums = [];
   _Album? _selectedAlbum;
-  List<String> _selectedPaths = [];
+  Set<String> _selectedPaths = {}; // Changed to Set for O(1) lookups
   bool _loading = true;
   String? _error;
 
@@ -99,7 +107,7 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
     setState(() => _loading = true);
 
     try {
-      final Map<String, List<File>> albumMap = {};
+      final Map<String, List<_ImageItem>> albumMap = {};
       final Set<String> seenFilePaths =
           {}; // Track by filename to avoid duplicates
 
@@ -121,27 +129,21 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
       // Convert to album list
       final albums = <_Album>[];
 
-      // Create "All Photos" album - use seenFilePaths to collect unique files
-      final allPhotosMap = <String, File>{}; // path -> file
+      // Create "All Photos" album - collect all unique images
+      final allPhotosMap = <String, _ImageItem>{}; // path -> ImageItem
       for (final images in albumMap.values) {
-        for (final file in images) {
+        for (final item in images) {
           // Use full path as key to ensure uniqueness
-          if (!allPhotosMap.containsKey(file.path)) {
-            allPhotosMap[file.path] = file;
+          if (!allPhotosMap.containsKey(item.file.path)) {
+            allPhotosMap[item.file.path] = item;
           }
         }
       }
 
       final allPhotos = allPhotosMap.values.toList();
 
-      // Sort all photos by date (newest first)
-      allPhotos.sort((a, b) {
-        try {
-          return b.statSync().modified.compareTo(a.statSync().modified);
-        } catch (e) {
-          return 0;
-        }
-      });
+      // Sort all photos by cached modification time (newest first) - O(n log n) with no IO
+      allPhotos.sort((a, b) => b.modifiedTime.compareTo(a.modifiedTime));
 
       if (allPhotos.isNotEmpty) {
         albums.add(_Album(name: 'All Photos', path: '', images: allPhotos));
@@ -150,14 +152,8 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
       // Add individual albums
       for (final entry in albumMap.entries) {
         if (entry.value.isNotEmpty) {
-          // Sort images in album by date
-          entry.value.sort((a, b) {
-            try {
-              return b.statSync().modified.compareTo(a.statSync().modified);
-            } catch (e) {
-              return 0;
-            }
-          });
+          // Sort images in album by cached modification time
+          entry.value.sort((a, b) => b.modifiedTime.compareTo(a.modifiedTime));
 
           final albumName = entry.key.split('/').last;
           albums.add(
@@ -187,7 +183,7 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
 
   Future<void> _scanDirectory(
     Directory dir,
-    Map<String, List<File>> albumMap,
+    Map<String, List<_ImageItem>> albumMap,
     Set<String> seenFilePaths,
     int depth,
   ) async {
@@ -221,7 +217,16 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
               if (!albumMap.containsKey(albumPath)) {
                 albumMap[albumPath] = [];
               }
-              albumMap[albumPath]!.add(entity);
+
+              // Cache modification time during scan to avoid repeated IO later
+              DateTime modTime;
+              try {
+                modTime = entity.statSync().modified;
+              } catch (e) {
+                modTime = DateTime.now();
+              }
+
+              albumMap[albumPath]!.add(_ImageItem(entity, modTime));
             }
           }
         } else if (entity is Directory) {
@@ -241,7 +246,7 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
         if (widget.allowMultiple) {
           _selectedPaths.add(path);
         } else {
-          _selectedPaths = [path];
+          _selectedPaths = {path}; // Fix: Use Set literal
         }
       }
     });
@@ -260,15 +265,17 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
 
     final List<String> savedPaths = [];
     final appDir = await getApplicationDocumentsDirectory();
-    final imagesFolderName = 'images';
+    const imagesFolderName = 'images';
     final imagesDir = Directory('${appDir.path}/$imagesFolderName');
     await imagesDir.create(recursive: true);
 
-    for (int i = 0; i < _selectedPaths.length; i++) {
+    // Convert Set to List for indexed access
+    final selectedList = _selectedPaths.toList();
+    for (int i = 0; i < selectedList.length; i++) {
       try {
-        final sourceFile = File(_selectedPaths[i]);
+        final sourceFile = File(selectedList[i]);
         final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final ext = _selectedPaths[i].split('.').last.toLowerCase();
+        final ext = selectedList[i].split('.').last.toLowerCase();
         final fileName = 'picked_${timestamp}_$i.$ext';
         final newPath = '${imagesDir.path}/$fileName';
 
@@ -509,17 +516,20 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
       ),
       itemCount: _selectedAlbum!.images.length,
       itemBuilder: (context, index) {
-        final file = _selectedAlbum!.images[index];
-        final isSelected = _selectedPaths.contains(file.path);
-        final selectionNumber = _selectedPaths.indexOf(file.path) + 1;
+        final item = _selectedAlbum!.images[index];
+        final filePath = item.file.path;
+        final isSelected = _selectedPaths.contains(filePath);
+        // For selection number, count how many selected items come before this one
+        final selectionNumber =
+            isSelected ? _selectedPaths.toList().indexOf(filePath) + 1 : 0;
 
         return GestureDetector(
-          onTap: () => _toggleSelection(file.path),
+          onTap: () => _toggleSelection(filePath),
           child: Stack(
             fit: StackFit.expand,
             children: [
               Image.file(
-                file,
+                item.file,
                 fit: BoxFit.cover,
                 cacheWidth: 600,
                 cacheHeight: 600,

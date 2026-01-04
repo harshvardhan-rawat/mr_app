@@ -5,6 +5,8 @@ import '../../models/data_models.dart';
 // New modular providers (fully migrated)
 import '../../providers/doctors_provider.dart';
 import '../../providers/navigation_provider.dart';
+import '../../providers/appointments_provider.dart';
+import '../../providers/reports_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../utils.dart';
 import '../../widgets/dialogs.dart';
@@ -38,6 +40,24 @@ class _DoctorsListViewState extends State<DoctorsListView> {
     // Use modular providers
     final doctorsProvider = context.watch<DoctorsProvider>();
     final navigationProvider = context.watch<NavigationProvider>();
+    final reportsProvider = context.watch<ReportsProvider>(); // Watch for stats
+    // Access other providers for cleanup
+    final appointmentsProvider = context.read<AppointmentsProvider>();
+
+    // Calculate "Active This Month" - unique doctors with reports this month
+    final now = DateTime.now();
+    final thisMonthReports = reportsProvider.reports
+        .where((r) => r.date.year == now.year && r.date.month == now.month)
+        .toList();
+    final activeThisMonth =
+        thisMonthReports.map((r) => r.doctorName).toSet().length;
+
+    // Calculate "New Added This Week" - doctors added in the last 7 days
+    final oneWeekAgo = now.subtract(const Duration(days: 7));
+    final allDoctors =
+        doctorsProvider.categories.expand((c) => c.doctors).toList();
+    final newAddedThisWeek =
+        allDoctors.where((d) => d.createdAt.isAfter(oneWeekAgo)).length;
 
     // Sync controller if state changes externally (e.g. category change clears search)
     if (_searchCtrl.text != navigationProvider.searchQuery) {
@@ -66,250 +86,258 @@ class _DoctorsListViewState extends State<DoctorsListView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Force Row to take full width
-                SizedBox(
-                  width: double.infinity,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: StaggeredItem(
-                          index: 0,
-                          child: CRMStatCard(
-                              title: "Total Doctors",
-                              value: "${doctorsProvider.totalDoctors}",
-                              subtitle: "Target Territory",
-                              icon: Icons.people_rounded,
-                              gradientColors: const [
-                                Color(0xFF5C6BC0),
-                                Color(0xFF7986CB)
-                              ]),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: StaggeredItem(
-                          index: 1,
-                          child: const CRMStatCard(
-                              title: "Active This Month",
-                              value: "85",
-                              subtitle: "Visited",
-                              icon: Icons.calendar_month_rounded,
-                              gradientColors: [
-                                Color(0xFF7E57C2),
-                                Color(0xFF9575CD)
-                              ]),
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: StaggeredItem(
-                          index: 2,
-                          child: const CRMStatCard(
-                              title: "New Added",
-                              value: "5",
-                              subtitle: "This Week",
-                              icon: Icons.person_add_rounded,
-                              gradientColors: [
-                                Color(0xFF42A5F5),
-                                Color(0xFF64B5F6)
-                              ]),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                StaggeredItem(
-                  index: 3,
-                  child: SizedBox(
+                if (navigationProvider.searchQuery.isEmpty) ...[
+                  // Force Row to take full width
+                  SizedBox(
                     width: double.infinity,
                     child: Row(
                       children: [
                         Expanded(
-                          child: SizedBox(
-                            height: 36,
-                            child: ScrollConfiguration(
-                              behavior:
-                                  ScrollConfiguration.of(context).copyWith(
-                                dragDevices: {
-                                  PointerDeviceKind.touch,
-                                  PointerDeviceKind.mouse,
-                                },
-                              ),
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                itemCount: doctorsProvider.categories.length,
-                                itemBuilder: (context, index) {
-                                  final cat = doctorsProvider.categories[index];
-                                  final isSel =
-                                      navigationProvider.selectedCategoryId ==
-                                          cat.id;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 12),
-                                    child: GestureDetector(
-                                      onLongPress: () {
-                                        showDialog(
-                                            context: context,
-                                            builder: (ctx) => SimpleDialog(
-                                                  title: Text(
-                                                      "Manage '${cat.name}'",
-                                                      style: const TextStyle(
-                                                          fontSize: 16,
-                                                          fontWeight:
-                                                              FontWeight.bold),
-                                                      textAlign:
-                                                          TextAlign.center),
-                                                  shape: RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              16)),
-                                                  children: [
-                                                    SimpleDialogOption(
-                                                      onPressed: () {
-                                                        Navigator.pop(ctx);
-                                                        showInputDialog(
-                                                            context,
-                                                            "Rename Category",
-                                                            (val) => doctorsProvider
-                                                                .renameCategory(
-                                                                    cat.id,
-                                                                    val),
-                                                            initialValue:
-                                                                cat.name);
-                                                      },
-                                                      child: const Padding(
-                                                        padding: EdgeInsets
-                                                            .symmetric(
-                                                                vertical: 8,
-                                                                horizontal: 20),
-                                                        child: Row(children: [
-                                                          Icon(Icons.edit,
-                                                              size: 20,
-                                                              color:
-                                                                  Colors.blue),
-                                                          SizedBox(width: 12),
-                                                          Text(
-                                                              "Rename Category")
-                                                        ]),
-                                                      ),
-                                                    ),
-                                                    const Divider(),
-                                                    SimpleDialogOption(
-                                                      onPressed: () {
-                                                        Navigator.pop(ctx);
-                                                        showDialog(
-                                                            context: context,
-                                                            builder:
-                                                                (delCtx) =>
-                                                                    AlertDialog(
-                                                                      title: const Text(
-                                                                          "Delete Category?"),
-                                                                      content: Text(
-                                                                          "Are you sure you want to delete '${cat.name}'?"),
-                                                                      actions: [
-                                                                        TextButton(
-                                                                            onPressed: () =>
-                                                                                Navigator.pop(delCtx),
-                                                                            child: const Text("Cancel")),
-                                                                        TextButton(
-                                                                            onPressed:
-                                                                                () {
-                                                                              doctorsProvider.removeCategory(cat.id);
-                                                                              Navigator.pop(delCtx);
-                                                                            },
-                                                                            child:
-                                                                                const Text("Delete", style: TextStyle(color: Colors.red))),
-                                                                      ],
-                                                                    ));
-                                                      },
-                                                      child: const Padding(
-                                                        padding: EdgeInsets
-                                                            .symmetric(
-                                                                vertical: 8,
-                                                                horizontal: 20),
-                                                        child: Row(children: [
-                                                          Icon(
-                                                              Icons
-                                                                  .delete_outline,
-                                                              size: 20,
-                                                              color:
-                                                                  Colors.red),
-                                                          SizedBox(width: 12),
-                                                          Text(
-                                                              "Delete Category",
-                                                              style: TextStyle(
-                                                                  color: Colors
-                                                                      .red))
-                                                        ]),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ));
-                                      },
-                                      child: ChoiceChip(
-                                        label: Text(cat.name),
-                                        labelPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 4, vertical: 0),
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 8),
-                                        selected: isSel,
-                                        onSelected: (v) => navigationProvider
-                                            .selectCategory(cat.id),
-                                        selectedColor: const Color(0xFFE3F2FD),
-                                        backgroundColor:
-                                            Colors.white.withValues(alpha: 0.8),
-                                        labelStyle: TextStyle(
-                                            color: isSel
-                                                ? const Color(0xFF1565C0)
-                                                : Colors.black87,
-                                            fontWeight: isSel
-                                                ? FontWeight.bold
-                                                : FontWeight.normal),
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            side: BorderSide(
-                                                color: isSel
-                                                    ? Colors.blue
-                                                        .withValues(alpha: 0.2)
-                                                    : Colors.grey.shade200)),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
+                          child: StaggeredItem(
+                            index: 0,
+                            child: CRMStatCard(
+                                title: "Total Doctors",
+                                value: "${doctorsProvider.totalDoctors}",
+                                subtitle: "Target Territory",
+                                icon: Icons.people_rounded,
+                                gradientColors: const [
+                                  Color(0xFF5C6BC0),
+                                  Color(0xFF7986CB)
+                                ]),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Tooltip(
-                          message: "Add New Category",
-                          child: InkWell(
-                            onTap: () => showInputDialog(
-                                context,
-                                "New Category",
-                                (v) => doctorsProvider.addCategory(v)),
-                            borderRadius: BorderRadius.circular(25),
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                  color: Colors.blue.withValues(alpha: 0.1),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color:
-                                          Colors.blue.withValues(alpha: 0.3))),
-                              child: const Icon(Icons.add, color: Colors.blue),
-                            ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: StaggeredItem(
+                            index: 1,
+                            child: CRMStatCard(
+                                title: "Active This Month",
+                                value: "$activeThisMonth",
+                                subtitle: "Visited",
+                                icon: Icons.calendar_month_rounded,
+                                gradientColors: const [
+                                  Color(0xFF7E57C2),
+                                  Color(0xFF9575CD)
+                                ]),
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: StaggeredItem(
+                            index: 2,
+                            child: CRMStatCard(
+                                title: "New Added",
+                                value: "$newAddedThisWeek",
+                                subtitle: "This Week",
+                                icon: Icons.person_add_rounded,
+                                gradientColors: const [
+                                  Color(0xFF42A5F5),
+                                  Color(0xFF64B5F6)
+                                ]),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                  StaggeredItem(
+                    index: 3,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 36,
+                              child: ScrollConfiguration(
+                                behavior:
+                                    ScrollConfiguration.of(context).copyWith(
+                                  dragDevices: {
+                                    PointerDeviceKind.touch,
+                                    PointerDeviceKind.mouse,
+                                  },
+                                ),
+                                child: ListView.builder(
+                                  scrollDirection: Axis.horizontal,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  itemCount: doctorsProvider.categories.length,
+                                  itemBuilder: (context, index) {
+                                    final cat =
+                                        doctorsProvider.categories[index];
+                                    final isSel =
+                                        navigationProvider.selectedCategoryId ==
+                                            cat.id;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 12),
+                                      child: GestureDetector(
+                                        onLongPress: () {
+                                          showDialog(
+                                              context: context,
+                                              builder: (ctx) => SimpleDialog(
+                                                    title: Text(
+                                                        "Manage '${cat.name}'",
+                                                        style: const TextStyle(
+                                                            fontSize: 16,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold),
+                                                        textAlign:
+                                                            TextAlign.center),
+                                                    shape:
+                                                        RoundedRectangleBorder(
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        16)),
+                                                    children: [
+                                                      SimpleDialogOption(
+                                                        onPressed: () {
+                                                          Navigator.pop(ctx);
+                                                          showInputDialog(
+                                                              context,
+                                                              "Rename Category",
+                                                              (val) => doctorsProvider
+                                                                  .renameCategory(
+                                                                      cat.id,
+                                                                      val),
+                                                              initialValue:
+                                                                  cat.name);
+                                                        },
+                                                        child: const Padding(
+                                                          padding: EdgeInsets
+                                                              .symmetric(
+                                                                  vertical: 8,
+                                                                  horizontal:
+                                                                      20),
+                                                          child: Row(children: [
+                                                            Icon(Icons.edit,
+                                                                size: 20,
+                                                                color: Colors
+                                                                    .blue),
+                                                            SizedBox(width: 12),
+                                                            Text(
+                                                                "Rename Category")
+                                                          ]),
+                                                        ),
+                                                      ),
+                                                      const Divider(),
+                                                      SimpleDialogOption(
+                                                        onPressed: () {
+                                                          Navigator.pop(ctx);
+                                                          showDialog(
+                                                              context: context,
+                                                              builder:
+                                                                  (delCtx) =>
+                                                                      AlertDialog(
+                                                                        title: const Text(
+                                                                            "Delete Category?"),
+                                                                        content:
+                                                                            Text("Are you sure you want to delete '${cat.name}'?"),
+                                                                        actions: [
+                                                                          TextButton(
+                                                                              onPressed: () => Navigator.pop(delCtx),
+                                                                              child: const Text("Cancel")),
+                                                                          TextButton(
+                                                                              onPressed: () {
+                                                                                doctorsProvider.removeCategory(cat.id);
+                                                                                Navigator.pop(delCtx);
+                                                                              },
+                                                                              child: const Text("Delete", style: TextStyle(color: Colors.red))),
+                                                                        ],
+                                                                      ));
+                                                        },
+                                                        child: const Padding(
+                                                          padding: EdgeInsets
+                                                              .symmetric(
+                                                                  vertical: 8,
+                                                                  horizontal:
+                                                                      20),
+                                                          child: Row(children: [
+                                                            Icon(
+                                                                Icons
+                                                                    .delete_outline,
+                                                                size: 20,
+                                                                color:
+                                                                    Colors.red),
+                                                            SizedBox(width: 12),
+                                                            Text(
+                                                                "Delete Category",
+                                                                style: TextStyle(
+                                                                    color: Colors
+                                                                        .red))
+                                                          ]),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ));
+                                        },
+                                        child: ChoiceChip(
+                                          label: Text(cat.name),
+                                          labelPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 4, vertical: 0),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 8),
+                                          selected: isSel,
+                                          onSelected: (v) => navigationProvider
+                                              .selectCategory(cat.id),
+                                          selectedColor:
+                                              const Color(0xFFE3F2FD),
+                                          backgroundColor: Colors.white
+                                              .withValues(alpha: 0.8),
+                                          labelStyle: TextStyle(
+                                              color: isSel
+                                                  ? const Color(0xFF1565C0)
+                                                  : Colors.black87,
+                                              fontWeight: isSel
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              side: BorderSide(
+                                                  color: isSel
+                                                      ? Colors.blue.withValues(
+                                                          alpha: 0.2)
+                                                      : Colors.grey.shade200)),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Tooltip(
+                            message: "Add New Category",
+                            child: InkWell(
+                              onTap: () => showInputDialog(
+                                  context,
+                                  "New Category",
+                                  (v) => doctorsProvider.addCategory(v)),
+                              borderRadius: BorderRadius.circular(25),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                    color: Colors.blue.withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                        color: Colors.blue
+                                            .withValues(alpha: 0.3))),
+                                child:
+                                    const Icon(Icons.add, color: Colors.blue),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 StaggeredItem(
                   index: 4,
                   child: FrostedGlassCard(
@@ -328,7 +356,7 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                           child: const Row(
                             children: [
                               Expanded(
-                                  flex: 3,
+                                  flex: 6,
                                   child: Text("DOCTOR",
                                       style: TextStyle(
                                           color: Color(0xFF9094A6),
@@ -346,12 +374,12 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                               Expanded(
                                   flex: 2,
                                   child: Text("LAST VISIT",
+                                      textAlign: TextAlign.right,
                                       style: TextStyle(
                                           color: Color(0xFF9094A6),
                                           fontWeight: FontWeight.w700,
                                           fontSize: 11,
                                           letterSpacing: 1))),
-                              SizedBox(width: 40),
                             ],
                           ),
                         ),
@@ -425,21 +453,12 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                               itemBuilder: (context, index) {
                                 final doc = displayedDoctors[index];
                                 final parentCat = doctorCategoryMap[doc.id]!;
-                                final hospitals = [
-                                  "City Heart Centre",
-                                  "Hope Clinic",
-                                  "General Hospital",
-                                  "Patel Clinic"
-                                ];
-                                final visits = [
-                                  "2 days ago",
-                                  "1 week ago",
-                                  "Yesterday",
-                                  "Today"
-                                ];
-                                final hospital =
-                                    hospitals[index % hospitals.length];
-                                final visit = visits[index % visits.length];
+                                // Use actual doctor's hospital, not fake data
+                                final hospital = doc.hospital.isNotEmpty
+                                    ? doc.hospital
+                                    : "No hospital set";
+                                // TODO: Calculate actual last visit from reports
+                                final visit = "";
 
                                 return StaggeredItem(
                                   index: index +
@@ -451,6 +470,53 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                                             page: DoctorProfileScreen(
                                                 category: parentCat,
                                                 doctor: doc))),
+                                    onLongPress: () {
+                                      showDialog(
+                                          context: context,
+                                          builder: (context) => AlertDialog(
+                                                title: const Text(
+                                                    "Delete Doctor?"),
+                                                content: Text(
+                                                    "Are you sure you want to delete Dr. ${doc.name}?"),
+                                                actions: [
+                                                  TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              context),
+                                                      child:
+                                                          const Text("Cancel")),
+                                                  TextButton(
+                                                      onPressed: () {
+                                                        // CLEANUP FIRST: Delete associated data BEFORE removing doctor
+                                                        appointmentsProvider
+                                                            .deleteAppointmentsForDoctor(
+                                                                doc.id);
+                                                        reportsProvider
+                                                            .deleteReportsForDoctor(
+                                                                doc.id,
+                                                                doctorName:
+                                                                    doc.name);
+
+                                                        // NOW remove the doctor
+                                                        doctorsProvider
+                                                            .removeDoctor(
+                                                                parentCat.id,
+                                                                doc.id);
+                                                        Navigator.pop(context);
+                                                        ScaffoldMessenger.of(
+                                                                context)
+                                                            .showSnackBar(SnackBar(
+                                                                content: Text(
+                                                                    "Deleted Dr. ${doc.name}")));
+                                                      },
+                                                      child: const Text(
+                                                          "Delete",
+                                                          style: TextStyle(
+                                                              color:
+                                                                  Colors.red))),
+                                                ],
+                                              ));
+                                    },
                                     child: Container(
                                       color: Colors
                                           .transparent, // Let HoverCard handle bg
@@ -459,7 +525,7 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                                       child: Row(
                                         children: [
                                           Expanded(
-                                            flex: 3,
+                                            flex: 6,
                                             child: Row(
                                               children: [
                                                 Hero(
@@ -500,13 +566,15 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                                                       MainAxisAlignment.center,
                                                   children: [
                                                     Text(doc.name,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                         style: const TextStyle(
                                                             fontWeight:
                                                                 FontWeight.w600,
                                                             fontSize: 15,
                                                             color: Color(
                                                                 0xFF1A1F36))),
-                                                    const SizedBox(height: 4),
+                                                    const SizedBox(height: 2),
                                                     Container(
                                                       padding: const EdgeInsets
                                                           .symmetric(
@@ -545,66 +613,11 @@ class _DoctorsListViewState extends State<DoctorsListView> {
                                           Expanded(
                                               flex: 2,
                                               child: Text(visit,
+                                                  textAlign: TextAlign.right,
                                                   style: TextStyle(
                                                       fontSize: 14,
                                                       color: Colors
                                                           .grey.shade600))),
-                                          SizedBox(
-                                            width: 40,
-                                            child: PopupMenuButton<String>(
-                                                icon: Icon(
-                                                    Icons.more_horiz_rounded,
-                                                    color: Colors.grey.shade400,
-                                                    size: 20),
-                                                onSelected: (v) {
-                                                  if (v == 'delete') {
-                                                    doctorsProvider
-                                                        .removeDoctor(
-                                                            parentCat.id,
-                                                            doc.id);
-                                                  }
-                                                  if (v == 'rename') {
-                                                    showInputDialog(
-                                                        context,
-                                                        "Rename Doctor",
-                                                        (val) => doctorsProvider
-                                                            .updateDoctorInfo(
-                                                                parentCat.id,
-                                                                doc.id,
-                                                                name: val),
-                                                        initialValue: doc.name);
-                                                  }
-                                                },
-                                                itemBuilder: (c) => [
-                                                      const PopupMenuItem(
-                                                          value: 'rename',
-                                                          child: Row(children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .edit_rounded,
-                                                                size: 18,
-                                                                color: Colors
-                                                                    .blue),
-                                                            SizedBox(width: 12),
-                                                            Text("Rename")
-                                                          ])),
-                                                      const PopupMenuItem(
-                                                          value: 'delete',
-                                                          child: Row(children: [
-                                                            Icon(
-                                                                Icons
-                                                                    .delete_outline_rounded,
-                                                                size: 18,
-                                                                color:
-                                                                    Colors.red),
-                                                            SizedBox(width: 12),
-                                                            Text("Delete",
-                                                                style: TextStyle(
-                                                                    color: Colors
-                                                                        .red))
-                                                          ]))
-                                                    ]),
-                                          )
                                         ],
                                       ),
                                     ),
@@ -626,11 +639,24 @@ class _DoctorsListViewState extends State<DoctorsListView> {
               child: GradientFloatingActionButton(
                 icon: Icons.add,
                 label: "Add Doctor",
-                onPressed: () => showInputDialog(
-                    context,
-                    "New Doctor Name",
-                    (val) => doctorsProvider.addDoctor(
-                        navigationProvider.selectedCategoryId!, val)),
+                onPressed: () {
+                  // Check if a category is selected
+                  if (navigationProvider.selectedCategoryId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            "Please create a category first using the + button above"),
+                        backgroundColor: Colors.orange,
+                      ),
+                    );
+                    return;
+                  }
+                  showInputDialog(
+                      context,
+                      "New Doctor Name",
+                      (val) => doctorsProvider.addDoctor(
+                          navigationProvider.selectedCategoryId!, val));
+                },
               ),
             ),
         ],

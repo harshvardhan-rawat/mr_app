@@ -5,8 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../utils/image_helper.dart';
 import '../../models/data_models.dart';
-import '../../providers/app_state.dart';
 import '../../providers/doctors_provider.dart';
+import '../../providers/reports_provider.dart';
+import '../../providers/appointments_provider.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/dialogs.dart';
 import '../../utils.dart';
@@ -24,7 +25,7 @@ class DoctorProfileScreen extends StatefulWidget {
 class _DoctorProfileScreenState extends State<DoctorProfileScreen>
     with SingleTickerProviderStateMixin {
   void _showEditDoctorDialog(
-      BuildContext context, AppState state, Doctor doc) async {
+      BuildContext context, DoctorsProvider doctorsProvider, Doctor doc) async {
     final nameCtrl = TextEditingController(text: doc.name);
     final hospCtrl = TextEditingController(text: doc.hospital);
     final phoneCtrl = TextEditingController(text: doc.phone);
@@ -34,168 +35,247 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
     String? tempImagePath = doc.imagePath;
     bool isPicking = false;
 
+    // Helper for building text fields with consistent style
+    Widget buildField(String label, IconData icon, TextEditingController ctrl,
+        {TextInputType? type, bool readOnly = false, VoidCallback? onTap}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: TextField(
+          controller: ctrl,
+          keyboardType: type ?? TextInputType.text,
+          readOnly: readOnly,
+          onTap: onTap,
+          style: const TextStyle(
+              color: Color(0xFF1A1F36), fontWeight: FontWeight.w500),
+          decoration: InputDecoration(
+            labelText: label,
+            labelStyle: TextStyle(color: Colors.grey.shade600),
+            floatingLabelStyle: const TextStyle(color: Color(0xFF5B58EB)),
+            prefixIcon: Icon(icon, size: 20, color: const Color(0xFF5B58EB)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    const BorderSide(color: Color(0xFF5B58EB), width: 2)),
+            filled: true,
+            fillColor: Colors.grey.withValues(alpha: 0.05),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+        ),
+      );
+    }
+
     showDialog(
         context: context,
-        builder: (ctx) => StatefulBuilder(builder: (context, setSt) {
-              return AlertDialog(
-                title: const Text("Edit Doctor Details"),
-                content: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      GestureDetector(
-                        onTap: () async {
-                          if (isPicking) return;
-                          setSt(() => isPicking = true);
-                          try {
-                            // Use in-app image picker to avoid app being killed
-                            final String? imagePath =
-                                await ImageHelper.pickAndSaveImageWithContext(
-                              context,
-                              prefix: 'doctor_${doc.id}',
-                            );
-                            if (context.mounted && imagePath != null) {
-                              setSt(() => tempImagePath = imagePath);
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content:
-                                          Text("Error picking image: $e")));
-                            }
-                          } finally {
-                            if (context.mounted) {
-                              setSt(() => isPicking = false);
-                            }
-                          }
-                        },
-                        child: Stack(
-                          alignment: Alignment.bottomRight,
-                          children: [
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                  color: Colors.grey.shade200,
-                                  shape: BoxShape.circle),
-                              child: isPicking
-                                  ? const CircularProgressIndicator()
-                                  : ClipOval(
-                                      child: tempImagePath != null
-                                          ? getUniversalImage(tempImagePath!,
-                                              fit: BoxFit.cover)
-                                          : const Center(
-                                              child: Icon(Icons.add_a_photo,
-                                                  color: Colors.grey,
-                                                  size: 24)),
+        builder: (ctx) => Scaffold(
+              backgroundColor: Colors.transparent,
+              body: Center(
+                child: StatefulBuilder(builder: (context, setSt) {
+                  return Dialog(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24)),
+                    insetPadding: const EdgeInsets.all(24),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 450),
+                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text("Edit Doctor Details",
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1A1F36))),
+                          const SizedBox(height: 12),
+                          Flexible(
+                            child: ListView(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.only(top: 12),
+                              children: [
+                                // Image Picker
+                                Center(
+                                  child: GestureDetector(
+                                    onTap: () async {
+                                      if (isPicking) return;
+                                      setSt(() => isPicking = true);
+                                      try {
+                                        final String? imagePath =
+                                            await ImageHelper
+                                                .pickAndSaveImageWithContext(
+                                          context,
+                                          prefix: 'doctor_${doc.id}',
+                                        );
+                                        if (context.mounted &&
+                                            imagePath != null) {
+                                          setSt(
+                                              () => tempImagePath = imagePath);
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                                  content: Text(
+                                                      "Error picking image: $e")));
+                                        }
+                                      } finally {
+                                        if (context.mounted) {
+                                          setSt(() => isPicking = false);
+                                        }
+                                      }
+                                    },
+                                    child: Column(
+                                      children: [
+                                        Stack(
+                                          alignment: Alignment.bottomRight,
+                                          children: [
+                                            Container(
+                                              width: 80,
+                                              height: 80,
+                                              decoration: BoxDecoration(
+                                                  color: Colors.grey.shade200,
+                                                  shape: BoxShape.circle),
+                                              child: isPicking
+                                                  ? const CircularProgressIndicator()
+                                                  : ClipOval(
+                                                      child: tempImagePath !=
+                                                              null
+                                                          ? getUniversalImage(
+                                                              tempImagePath!,
+                                                              fit: BoxFit.cover)
+                                                          : const Center(
+                                                              child: Icon(
+                                                                  Icons
+                                                                      .add_a_photo,
+                                                                  color: Colors
+                                                                      .grey,
+                                                                  size: 24)),
+                                                    ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.all(4),
+                                              decoration: const BoxDecoration(
+                                                  color: Color(0xFF5B58EB),
+                                                  shape: BoxShape.circle,
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                        color: Colors.black26,
+                                                        blurRadius: 4)
+                                                  ]),
+                                              child: const Icon(Icons.edit,
+                                                  color: Colors.white,
+                                                  size: 16),
+                                            )
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        const Text("Tap to change photo",
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.grey)),
+                                      ],
                                     ),
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                // Fields
+                                buildField(
+                                    "Name", Icons.person_outline, nameCtrl,
+                                    type: TextInputType.name),
+                                buildField("Hospital / Clinic",
+                                    Icons.local_hospital_outlined, hospCtrl),
+                                buildField(
+                                    "Phone", Icons.phone_outlined, phoneCtrl,
+                                    type: TextInputType.phone),
+                                buildField(
+                                    "Email", Icons.email_outlined, emailCtrl,
+                                    type: TextInputType.emailAddress),
+                                buildField("Address",
+                                    Icons.location_on_outlined, addrCtrl),
+                                buildField("Date of Birth", Icons.cake_outlined,
+                                    dobCtrl,
+                                    readOnly: true, onTap: () async {
+                                  DateTime? pickedDate = await showDatePicker(
+                                      context: context,
+                                      initialDate: DateTime.now(),
+                                      firstDate: DateTime(1950),
+                                      lastDate: DateTime.now());
+                                  if (pickedDate != null) {
+                                    setSt(() {
+                                      dobCtrl.text =
+                                          "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
+                                    });
+                                  }
+                                }),
+                              ],
                             ),
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                  color: Color(0xFF5B58EB),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                        color: Colors.black26, blurRadius: 4)
-                                  ]),
-                              child: const Icon(Icons.edit,
-                                  color: Colors.white, size: 16),
-                            )
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text("Tap to change photo",
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      const SizedBox(height: 16),
-                      TextField(
-                          controller: nameCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Name",
-                              prefixIcon: Icon(Icons.person))),
-                      const SizedBox(height: 10),
-                      TextField(
-                          controller: hospCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Hospital / Clinic",
-                              prefixIcon: Icon(Icons.local_hospital))),
-                      const SizedBox(height: 10),
-                      TextField(
-                          controller: phoneCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Phone",
-                              prefixIcon: Icon(Icons.phone))),
-                      const SizedBox(height: 10),
-                      TextField(
-                          controller: emailCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Email",
-                              prefixIcon: Icon(Icons.email))),
-                      const SizedBox(height: 10),
-                      TextField(
-                          controller: addrCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Address / Room No",
-                              prefixIcon: Icon(Icons.location_on))),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: dobCtrl,
-                        decoration: const InputDecoration(
-                            labelText: "Date of Birth",
-                            prefixIcon: Icon(Icons.cake)),
-                        readOnly: true,
-                        onTap: () async {
-                          DateTime? pickedDate = await showDatePicker(
-                              context: context,
-                              initialDate: DateTime.now(),
-                              firstDate: DateTime(1950),
-                              lastDate: DateTime.now());
-                          if (pickedDate != null) {
-                            setState(() {
-                              dobCtrl.text =
-                                  "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
-                            });
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text("Cancel")),
-                  ElevatedButton(
-                      onPressed: () {
-                        // Update in AppState
-                        state.updateDoctorInfo(widget.category.id, doc.id,
-                            name: nameCtrl.text,
-                            hospital: hospCtrl.text,
-                            phone: phoneCtrl.text,
-                            email: emailCtrl.text,
-                            address: addrCtrl.text,
-                            dob: dobCtrl.text,
-                            imagePath: tempImagePath);
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12))),
+                                    child: Text("Cancel",
+                                        style: TextStyle(
+                                            color: Colors.grey.shade600,
+                                            fontWeight: FontWeight.w600))),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ElevatedButton(
+                                    onPressed: () {
+                                      // Sync to DoctorsProvider
+                                      doctorsProvider.updateDoctorInfo(
+                                          widget.category.id, doc.id,
+                                          name: nameCtrl.text,
+                                          hospital: hospCtrl.text,
+                                          phone: phoneCtrl.text,
+                                          email: emailCtrl.text,
+                                          address: addrCtrl.text,
+                                          dob: dobCtrl.text,
+                                          imagePath: tempImagePath);
 
-                        // Also sync to DoctorsProvider for dashboard
-                        context.read<DoctorsProvider>().updateDoctorInfo(
-                            widget.category.id, doc.id,
-                            name: nameCtrl.text,
-                            hospital: hospCtrl.text,
-                            phone: phoneCtrl.text,
-                            email: emailCtrl.text,
-                            address: addrCtrl.text,
-                            dob: dobCtrl.text,
-                            imagePath: tempImagePath);
-
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text("Save Changes"))
-                ],
-              );
-            }));
+                                      Navigator.pop(ctx);
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF5B58EB),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12))),
+                                    child: const Text("Save Changes",
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ));
   }
 
 // ... Inside State class
@@ -215,13 +295,13 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
+    var doctorsProvider = context.watch<DoctorsProvider>();
     // ... (rest of data fetching logic) ...
     Category currentCat;
     Doctor currentDoc;
     try {
-      currentCat =
-          state.categories.firstWhere((c) => c.id == widget.category.id);
+      currentCat = doctorsProvider.categories
+          .firstWhere((c) => c.id == widget.category.id);
       currentDoc =
           currentCat.doctors.firstWhere((d) => d.id == widget.doctor.id);
     } catch (e) {
@@ -234,19 +314,17 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
       floatingActionButton: AnimatedBuilder(
         animation: _tabController,
         builder: (context, child) {
-          return (_tabController.index == 0 &&
-                  View.of(context).viewInsets.bottom == 0)
-              ? StaggeredItem(
-                  index: 2,
-                  child: GradientFloatingActionButton(
-                    icon: Icons.create_new_folder_rounded,
-                    label: "New Folder",
-                    onPressed: () => showInputDialog(
-                        context,
-                        "Visual Aid Name",
-                        (val) => state.addVisualAid(
-                            widget.category.id, widget.doctor.id, val)),
-                  ),
+          final isKeyboardVisible =
+              MediaQuery.of(context).viewInsets.bottom > 0;
+          return (_tabController.index == 0 && !isKeyboardVisible)
+              ? GradientFloatingActionButton(
+                  icon: Icons.create_new_folder_rounded,
+                  label: "New Folder",
+                  onPressed: () => showInputDialog(
+                      context,
+                      "Visual Aid Name",
+                      (val) => doctorsProvider.addVisualAid(
+                          widget.category.id, widget.doctor.id, val)),
                 )
               : const SizedBox();
         },
@@ -261,20 +339,6 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
           SafeArea(
             child: Column(
               children: [
-                // HEADER
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                              color: Color(0xFF1A1F36), size: 20),
-                          onPressed: () => Navigator.pop(context)),
-                    ],
-                  ),
-                ),
                 StaggeredItem(
                   index: 0,
                   child: Padding(
@@ -284,7 +348,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                       child: BackdropFilter(
                         filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                         child: Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.fromLTRB(4, 16, 16, 16),
                           decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.55),
                               borderRadius: BorderRadius.circular(24),
@@ -303,7 +367,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Back Button Removed from here
+                                  // Integrated Back Button
+                                  Transform.translate(
+                                    offset: const Offset(-10, 0),
+                                    child: IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        icon: const Icon(
+                                            Icons.arrow_back_ios_new_rounded,
+                                            color: Color(0xFF1A1F36),
+                                            size: 20),
+                                        onPressed: () =>
+                                            Navigator.pop(context)),
+                                  ),
                                   Hero(
                                     tag: "avatar_${currentDoc.id}",
                                     child: Container(
@@ -388,44 +465,77 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                                     const Color(0xFF1A1F36),
                                                     () => _showEditDoctorDialog(
                                                         context,
-                                                        state,
+                                                        doctorsProvider,
                                                         currentDoc)),
                                               ],
                                             )
                                           ],
                                         ),
-                                        const SizedBox(height: 4),
-                                        Row(
+                                        Wrap(
+                                          spacing: 12,
+                                          runSpacing: 4,
                                           children: [
-                                            Icon(Icons.business_rounded,
-                                                size: 14,
-                                                color: Colors.grey.shade800),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                                child: Text(
-                                              currentDoc.hospital.isNotEmpty
-                                                  ? currentDoc.hospital
-                                                  : "Hospital not set",
-                                              style: TextStyle(
-                                                  color: Colors.grey.shade900,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600),
-                                              overflow: TextOverflow.ellipsis,
-                                            )),
-                                          ],
-                                        ),
-                                        if (currentDoc.address.isNotEmpty)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 4.0),
-                                            child: Row(
+                                            if (currentDoc.dob.isNotEmpty)
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(Icons.cake_rounded,
+                                                      size: 14,
+                                                      color:
+                                                          Colors.pink.shade400),
+                                                  const SizedBox(width: 4),
+                                                  Text(currentDoc.dob,
+                                                      style: TextStyle(
+                                                          color: Colors
+                                                              .grey.shade900,
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w500)),
+                                                ],
+                                              ),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                Icon(Icons.location_on_rounded,
+                                                Icon(Icons.business_rounded,
                                                     size: 14,
                                                     color:
                                                         Colors.grey.shade800),
-                                                const SizedBox(width: 6),
-                                                Expanded(
+                                                const SizedBox(width: 4),
+                                                ConstrainedBox(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            maxWidth: 150),
+                                                    child: Text(
+                                                      currentDoc.hospital
+                                                              .isNotEmpty
+                                                          ? currentDoc.hospital
+                                                          : "Hospital not set",
+                                                      style: TextStyle(
+                                                          color: Colors
+                                                              .grey.shade900,
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w600),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    )),
+                                              ],
+                                            ),
+                                            if (currentDoc.address.isNotEmpty)
+                                              Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                      Icons.location_on_rounded,
+                                                      size: 14,
+                                                      color:
+                                                          Colors.grey.shade800),
+                                                  const SizedBox(width: 4),
+                                                  ConstrainedBox(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            maxWidth: 150),
                                                     child: Text(
                                                         currentDoc.address,
                                                         style: TextStyle(
@@ -435,36 +545,14 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                                                             fontWeight:
                                                                 FontWeight
                                                                     .w500),
+                                                        maxLines: 1,
                                                         overflow: TextOverflow
-                                                            .ellipsis)),
-                                              ],
-                                            ),
-                                          ),
-                                        if (currentDoc.dob.isNotEmpty)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 4.0),
-                                            child: Row(
-                                              children: [
-                                                Icon(Icons.cake_rounded,
-                                                    size: 14,
-                                                    color:
-                                                        Colors.pink.shade400),
-                                                const SizedBox(width: 6),
-                                                Expanded(
-                                                    child: Text(currentDoc.dob,
-                                                        style: TextStyle(
-                                                            color: Colors
-                                                                .grey.shade900,
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .w500),
-                                                        overflow: TextOverflow
-                                                            .ellipsis)),
-                                              ],
-                                            ),
-                                          ),
+                                                            .ellipsis),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -535,8 +623,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                     controller: _tabController,
                     children: [
                       _buildVisualAidsGrid(
-                          context, state, currentCat, currentDoc),
-                      _buildTimelineTab(context, state, currentDoc),
+                          context, doctorsProvider, currentCat, currentDoc),
+                      _buildTimelineTab(
+                          context,
+                          context.watch<ReportsProvider>().reports,
+                          context.watch<AppointmentsProvider>().appointments,
+                          currentDoc),
                     ],
                   ),
                 ),
@@ -548,12 +640,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
     );
   }
 
-  Widget _buildTimelineTab(BuildContext context, AppState state, Doctor doc) {
+  Widget _buildTimelineTab(BuildContext context, List<CallReport> allReports,
+      List<Appointment> allAppointments, Doctor doc) {
     // 1. Gather Data (Reports & Appointments)
-    final reports =
-        state.reports.where((r) => r.doctorName == doc.name).toList();
+    final reports = allReports.where((r) => r.doctorName == doc.name).toList();
     final appointments =
-        state.appointments.where((a) => a.doctorName == doc.name).toList();
+        allAppointments.where((a) => a.doctorName == doc.name).toList();
 
     // 2. Create Timeline Events
     List<Map<String, dynamic>> events = [];
@@ -804,33 +896,37 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
     );
   }
 
-  Widget _buildVisualAidsGrid(
-      BuildContext context, AppState state, Category cat, Doctor doc) {
+  Widget _buildVisualAidsGrid(BuildContext context,
+      DoctorsProvider doctorsProvider, Category cat, Doctor doc) {
     if (doc.visualAids.isEmpty) {
       return Center(
-        child: StaggeredItem(
-          index: 1,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                  padding: const EdgeInsets.all(30),
-                  decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.5))),
-                  child: Icon(Icons.folder_off_rounded,
-                      size: 50, color: Colors.grey.withValues(alpha: 0.5))),
-              const SizedBox(height: 20),
-              Text("No presentations yet",
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade800)),
-              Text("Create a new folder to get started",
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
-            ],
+        child: SingleChildScrollView(
+          child: StaggeredItem(
+            index: 1,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min, // Don't take max height
+              children: [
+                Container(
+                    padding: const EdgeInsets.all(30),
+                    decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.4),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.5))),
+                    child: Icon(Icons.folder_off_rounded,
+                        size: 50, color: Colors.grey.withValues(alpha: 0.5))),
+                const SizedBox(height: 20),
+                Text("No presentations yet",
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade800)),
+                Text("Create a new folder to get started",
+                    style:
+                        TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+              ],
+            ),
           ),
         ),
       );
@@ -888,11 +984,48 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen>
                               icon: Icon(Icons.more_horiz_rounded,
                                   color: Colors.grey.shade600, size: 20),
                               onSelected: (val) {
-                                if (val == 'delete') {
-                                  state.removeVisualAid(cat.id, doc.id, aid.id);
+                                if (val == 'rename') {
+                                  showInputDialog(context, "Rename Folder",
+                                      (newName) {
+                                    doctorsProvider.renameVisualAid(
+                                        cat.id, doc.id, aid.id, newName);
+                                  }, initialValue: aid.name);
+                                } else if (val == 'delete') {
+                                  showDialog(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                            title: const Text("Delete Folder?"),
+                                            content: Text(
+                                                "Are you sure you want to delete '${aid.name}' and all its slides?"),
+                                            actions: [
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx),
+                                                  child: const Text("Cancel")),
+                                              TextButton(
+                                                  onPressed: () {
+                                                    doctorsProvider
+                                                        .removeVisualAid(cat.id,
+                                                            doc.id, aid.id);
+                                                    Navigator.pop(ctx);
+                                                  },
+                                                  style: TextButton.styleFrom(
+                                                      foregroundColor:
+                                                          Colors.red),
+                                                  child: const Text("Delete")),
+                                            ],
+                                          ));
                                 }
                               },
                               itemBuilder: (context) => [
+                                const PopupMenuItem(
+                                    value: 'rename',
+                                    child: Row(children: [
+                                      Icon(Icons.edit_rounded,
+                                          color: Colors.blue, size: 18),
+                                      SizedBox(width: 8),
+                                      Text("Rename")
+                                    ])),
                                 const PopupMenuItem(
                                     value: 'delete',
                                     child: Row(children: [

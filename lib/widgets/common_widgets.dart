@@ -594,7 +594,9 @@ class _StaggeredItemState extends State<StaggeredItem>
 class HoverCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  const HoverCard({super.key, required this.child, this.onTap});
+  final VoidCallback? onLongPress;
+  const HoverCard(
+      {super.key, required this.child, this.onTap, this.onLongPress});
   @override
   State<HoverCard> createState() => _HoverCardState();
 }
@@ -605,6 +607,7 @@ class _HoverCardState extends State<HoverCard> {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child:
           widget.child, // Just pass through the child - no animation overhead
     );

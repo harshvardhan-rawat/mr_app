@@ -46,6 +46,13 @@ android {
             signingConfig = signingConfigs.debug
         }
     }
+    
+    // Rename output APK to VisualPro
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "VisualPro-${variant.buildType.name}.apk"
+        }
+    }
 }
 
 flutter {

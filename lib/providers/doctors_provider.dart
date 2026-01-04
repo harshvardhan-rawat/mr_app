@@ -75,36 +75,9 @@ class DoctorsProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default categories for first-time users
+  /// Get default categories for first-time users (empty for production)
   List<Category> _getDefaultCategories() {
-    return [
-      Category(id: '1', name: 'Orthopedic', doctors: [
-        Doctor(
-            id: 'd1',
-            name: 'Dr. Rakesh Sharma',
-            hospital: 'Apollo Hospital',
-            phone: '9876543210',
-            visualAids: [
-              VisualAid(
-                  id: 'v1',
-                  name: 'Knee Replacement',
-                  slidePaths: [],
-                  slideNames: [])
-            ]),
-        Doctor(
-            id: 'd2',
-            name: 'Dr. Anjali Gupta',
-            hospital: 'City Care Clinic',
-            visualAids: [])
-      ]),
-      Category(id: '2', name: 'Cardiologic', doctors: [
-        Doctor(
-            id: 'd3',
-            name: 'Dr. Mahesh Kumar',
-            hospital: 'Heart Center',
-            visualAids: [])
-      ]),
-    ];
+    return []; // Start fresh - no demo data
   }
 
   /// Save data to SharedPreferences
@@ -292,6 +265,27 @@ class DoctorsProvider extends ChangeNotifier {
           slideNames: []));
       _saveData();
       notifyListeners();
+    }
+  }
+
+  /// Rename a visual aid
+  void renameVisualAid(
+      String categoryId, String doctorId, String aidId, String newName) {
+    int catIndex = _categories.indexWhere((cat) => cat.id == categoryId);
+    if (catIndex != -1) {
+      Doctor doc =
+          _categories[catIndex].doctors.firstWhere((d) => d.id == doctorId);
+      final aidIndex = doc.visualAids.indexWhere((aid) => aid.id == aidId);
+      if (aidIndex != -1) {
+        // Create new object since VisualAid is immutable
+        doc.visualAids[aidIndex] = VisualAid(
+            id: doc.visualAids[aidIndex].id,
+            name: newName,
+            slidePaths: doc.visualAids[aidIndex].slidePaths,
+            slideNames: doc.visualAids[aidIndex].slideNames);
+        _saveData();
+        notifyListeners();
+      }
     }
   }
 

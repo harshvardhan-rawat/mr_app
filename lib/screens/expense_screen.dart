@@ -5,8 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../models/data_models.dart';
-import '../../providers/app_state.dart';
-import '../../widgets/common_widgets.dart';
+
+import '../providers/expenses_provider.dart';
+import '../widgets/common_widgets.dart';
 
 class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({super.key});
@@ -35,9 +36,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
-    final dailyExpenses =
-        state.expenses.where((e) => _isSameDay(e.date, _selectedDate)).toList();
+    var expensesProvider = context.watch<ExpensesProvider>();
+    final dailyExpenses = expensesProvider.expenses
+        .where((e) => _isSameDay(e.date, _selectedDate))
+        .toList();
     double totalSpent =
         dailyExpenses.fold(0.0, (sum, item) => sum + item.amount);
 
@@ -55,8 +57,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     for (int i = 6; i >= 0; i--) {
       final date = _selectedDate.subtract(Duration(days: i));
-      final dayExpenses =
-          state.expenses.where((e) => _isSameDay(e.date, date)).toList();
+      final dayExpenses = expensesProvider.expenses
+          .where((e) => _isSameDay(e.date, date))
+          .toList();
       final dayTotal = dayExpenses.fold(0.0, (sum, item) => sum + item.amount);
       if (dayTotal > maxWeeklyValue) maxWeeklyValue = dayTotal;
       weeklyTotal += dayTotal;
@@ -443,7 +446,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               ),
             ),
             StaggeredItem(
-                index: 1, child: _buildQuickAddRow(context, state, margin)),
+                index: 1,
+                child: _buildQuickAddRow(context, expensesProvider, margin)),
             Expanded(
               child: dailyExpenses.isEmpty
                   ? Center(
@@ -480,7 +484,8 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                           index: index + 2,
                           child: Dismissible(
                             key: Key(expense.id),
-                            onDismissed: (_) => state.deleteExpense(expense.id),
+                            onDismissed: (_) =>
+                                expensesProvider.deleteExpense(expense.id),
                             background: Container(
                                 margin: const EdgeInsets.only(bottom: 12),
                                 decoration: BoxDecoration(
@@ -553,11 +558,12 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                           size: 18, color: Colors.grey),
                                       onSelected: (value) {
                                         if (value == 'edit') {
-                                          _showEditExpenseDialog(
-                                              context, state, expense);
+                                          _showEditExpenseDialog(context,
+                                              expensesProvider, expense);
                                         }
                                         if (value == 'delete') {
-                                          state.deleteExpense(expense.id);
+                                          expensesProvider
+                                              .deleteExpense(expense.id);
                                         }
                                       },
                                       itemBuilder: (BuildContext context) =>
@@ -639,7 +645,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Widget _buildQuickAddRow(
-      BuildContext context, AppState state, double margin) {
+      BuildContext context, ExpensesProvider provider, double margin) {
     final categories = ['Auto', 'Cab', 'Food', 'Fuel', 'Hotel', 'Print'];
     return SizedBox(
       height: 84,
@@ -655,7 +661,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             child: Column(
               children: [
                 InkWell(
-                  onTap: () => _showAddExpenseDialog(context, state,
+                  onTap: () => _showAddExpenseDialog(context, provider,
                       preSelectedCategory: cat),
                   child: Container(
                     width: 52,
@@ -689,7 +695,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     );
   }
 
-  void _showAddExpenseDialog(BuildContext context, AppState state,
+  void _showAddExpenseDialog(BuildContext context, ExpensesProvider provider,
       {String? preSelectedCategory}) {
     final amountCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
@@ -705,189 +711,163 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     ];
 
     showDialog(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-            builder: (context, setSt) => AlertDialog(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  actionsPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                  title: Row(
+      context: context,
+      builder: (ctx) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: SingleChildScrollView(
+            child: StatefulBuilder(
+              builder: (context, setSt) => Dialog(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
-                            shape: BoxShape.circle),
-                        child: const Icon(Icons.add_rounded,
-                            color: Colors.blue, size: 18),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                          preSelectedCategory != null
-                              ? "Add $category"
-                              : "Add Expense",
-                          style: GoogleFonts.outfit(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  content: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(height: 8),
-                        if (preSelectedCategory == null)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
-                                    value: category,
-                                    isExpanded: true,
-                                    items: categories
-                                        .map((c) => DropdownMenuItem(
-                                            value: c,
-                                            child: Text(c,
-                                                style: GoogleFonts.inter(
-                                                    fontSize: 13))))
-                                        .toList(),
-                                    onChanged: (v) =>
-                                        setSt(() => category = v!),
-                                    decoration: InputDecoration(
-                                        labelText: "Category",
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 8),
-                                        filled: true,
-                                        fillColor: Colors.grey.shade100,
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            borderSide: BorderSide.none))),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                    controller: amountCtrl,
-                                    style: const TextStyle(fontSize: 13),
-                                    decoration: InputDecoration(
-                                        labelText: "Amount",
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 8),
-                                        filled: true,
-                                        fillColor: Colors.grey.shade100,
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            borderSide: BorderSide.none)),
-                                    keyboardType: TextInputType.number,
-                                    autofocus: true),
-                              ),
-                            ],
-                          )
-                        else
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                    controller: amountCtrl,
-                                    style: const TextStyle(fontSize: 13),
-                                    decoration: InputDecoration(
-                                        labelText: "Amount",
-                                        isDense: true,
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 12, vertical: 8),
-                                        filled: true,
-                                        fillColor: Colors.grey.shade100,
-                                        border: OutlineInputBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            borderSide: BorderSide.none)),
-                                    keyboardType: TextInputType.number,
-                                    autofocus: true),
-                              ),
-                            ],
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFF5B58EB)
+                                    .withValues(alpha: 0.1),
+                                shape: BoxShape.circle),
+                            child: const Icon(Icons.add_rounded,
+                                color: Color(0xFF5B58EB), size: 24),
                           ),
-                        const SizedBox(height: 8),
-                        TextField(
-                            controller: noteCtrl,
-                            style: const TextStyle(fontSize: 13),
+                          const SizedBox(width: 12),
+                          Text(
+                              preSelectedCategory != null
+                                  ? "Add $category"
+                                  : "Add Expense",
+                              style: GoogleFonts.outfit(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF1A1F36))),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Fields
+                      if (preSelectedCategory == null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: DropdownButtonFormField<String>(
+                            value: category,
+                            isExpanded: true,
+                            items: categories
+                                .map((c) => DropdownMenuItem(
+                                    value: c,
+                                    child: Text(c,
+                                        style:
+                                            GoogleFonts.inter(fontSize: 14))))
+                                .toList(),
+                            onChanged: (v) => setSt(() => category = v!),
                             decoration: InputDecoration(
-                                labelText: "Note",
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 8),
-                                filled: true,
-                                fillColor: Colors.grey.shade100,
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                    borderSide: BorderSide.none))),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              style: OutlinedButton.styleFrom(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 0),
-                                  visualDensity: VisualDensity.compact,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                  side:
-                                      BorderSide(color: Colors.grey.shade300)),
-                              child: Text("Cancel",
-                                  style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade700))),
+                              labelText: "Category",
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 16),
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton(
+
+                      TextFormField(
+                        controller: amountCtrl,
+                        keyboardType: TextInputType.number,
+                        autofocus: true,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(
+                          labelText: "Amount",
+                          prefixText: "₹ ",
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: noteCtrl,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          labelText: "Notes (Optional)",
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Actions
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: Text("Cancel",
+                                  style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
                               onPressed: () {
-                                final amt = double.tryParse(amountCtrl.text);
-                                if (amt != null) {
-                                  state.addExpense(category, amt, noteCtrl.text,
-                                      _selectedDate);
-                                  Navigator.pop(ctx);
-                                }
+                                if (amountCtrl.text.isEmpty) return;
+                                final amt =
+                                    double.tryParse(amountCtrl.text) ?? 0.0;
+                                if (amt <= 0) return;
+
+                                provider.addExpense(category, amt,
+                                    noteCtrl.text, _selectedDate);
+                                Navigator.pop(ctx);
                               },
                               style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF5B58EB),
+                                  foregroundColor: Colors.white,
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 0),
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: const Color(0xFF6C63FF),
+                                      const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                  elevation: 0),
-                              child: Text("Add",
-                                  style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600))),
-                        ),
-                      ],
-                    )
-                  ],
-                )));
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: const Text("Add Expense",
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      )
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showEditExpenseDialog(
-      BuildContext context, AppState state, ExpenseItem expense) {
+      BuildContext context, ExpensesProvider provider, ExpenseItem item) {
     final amountCtrl =
-        TextEditingController(text: expense.amount.toStringAsFixed(0));
-    final noteCtrl = TextEditingController(text: expense.notes);
-    String category = expense.category;
+        TextEditingController(text: item.amount.toStringAsFixed(0));
+    final noteCtrl = TextEditingController(text: item.notes);
+    String category = item.category;
     final categories = [
       'Auto',
       'Cab',
@@ -897,146 +877,150 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       'Print',
       'Other'
     ];
-    if (!categories.contains(category)) category = 'Other';
 
     showDialog(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-            builder: (context, setSt) => AlertDialog(
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  titlePadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  actionsPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                  title: Row(
+      context: context,
+      builder: (ctx) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: SingleChildScrollView(
+            child: StatefulBuilder(
+              builder: (context, setSt) => Dialog(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.1),
-                            shape: BoxShape.circle),
-                        child: const Icon(Icons.edit_rounded,
-                            color: Colors.orange, size: 18),
-                      ),
-                      const SizedBox(width: 8),
-                      Text("Edit",
-                          style: GoogleFonts.outfit(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  content: SingleChildScrollView(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const SizedBox(height: 8),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                                value: category,
-                                isExpanded: true,
-                                items: categories
-                                    .map((c) => DropdownMenuItem(
-                                        value: c,
-                                        child: Text(c,
-                                            style: GoogleFonts.inter(
-                                                fontSize: 13))))
-                                    .toList(),
-                                onChanged: (v) => setSt(() => category = v!),
-                                decoration: InputDecoration(
-                                    labelText: "Category",
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    filled: true,
-                                    fillColor: Colors.grey.shade100,
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide: BorderSide.none))),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.1),
+                                shape: BoxShape.circle),
+                            child: const Icon(Icons.edit_rounded,
+                                color: Colors.orange, size: 24),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                                controller: amountCtrl,
-                                style: const TextStyle(fontSize: 13),
-                                decoration: InputDecoration(
-                                    labelText: "Amount",
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    filled: true,
-                                    fillColor: Colors.grey.shade100,
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide: BorderSide.none)),
-                                keyboardType: TextInputType.number),
-                          ),
+                          const SizedBox(width: 12),
+                          Text("Edit Expense",
+                              style: GoogleFonts.outfit(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF1A1F36))),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      TextField(
-                          controller: noteCtrl,
-                          style: const TextStyle(fontSize: 13),
+                      const SizedBox(height: 24),
+
+                      // Fields
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: DropdownButtonFormField<String>(
+                          value: category,
+                          isExpanded: true,
+                          items: categories
+                              .map((c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text(c,
+                                      style: GoogleFonts.inter(fontSize: 14))))
+                              .toList(),
+                          onChanged: (v) => setSt(() => category = v!),
                           decoration: InputDecoration(
-                              labelText: "Note",
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              filled: true,
-                              fillColor: Colors.grey.shade100,
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none))),
-                    ]),
-                  ),
-                  actions: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                              onPressed: () => Navigator.pop(ctx),
-                              style: OutlinedButton.styleFrom(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 0),
-                                  visualDensity: VisualDensity.compact,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                  side:
-                                      BorderSide(color: Colors.grey.shade300)),
-                              child: Text("Cancel",
-                                  style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade700))),
+                            labelText: "Category",
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 16),
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton(
+                      ),
+
+                      TextFormField(
+                        controller: amountCtrl,
+                        keyboardType: TextInputType.number,
+                        autofocus: true,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(
+                          labelText: "Amount",
+                          prefixText: "₹ ",
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: noteCtrl,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          labelText: "Notes (Optional)",
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 16),
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Actions
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: Text("Cancel",
+                                  style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
                               onPressed: () {
-                                final amt = double.tryParse(amountCtrl.text);
-                                if (amt != null) {
-                                  state.editExpense(expense.id, category, amt,
-                                      noteCtrl.text, expense.date);
-                                  Navigator.pop(ctx);
-                                }
+                                if (amountCtrl.text.isEmpty) return;
+                                final amt =
+                                    double.tryParse(amountCtrl.text) ?? 0.0;
+                                if (amt <= 0) return;
+
+                                provider.editExpense(item.id, category, amt,
+                                    noteCtrl.text, item.date);
+                                Navigator.pop(ctx);
                               },
                               style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF5B58EB),
+                                  foregroundColor: Colors.white,
                                   padding:
-                                      const EdgeInsets.symmetric(vertical: 0),
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: const Color(0xFF6C63FF),
+                                      const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                  elevation: 0),
-                              child: Text("Save",
-                                  style: GoogleFonts.inter(
-                                      fontSize: 13,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600))),
-                        ),
-                      ],
-                    )
-                  ],
-                )));
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: const Text("Save Changes",
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      )
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

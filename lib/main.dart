@@ -13,7 +13,9 @@ import 'providers/reports_provider.dart';
 import 'providers/inventory_provider.dart';
 import 'providers/appointments_provider.dart';
 import 'providers/expenses_provider.dart';
-import 'providers/app_state.dart'; // Legacy provider - still used by some screens
+
+// AppState removed
+import 'package:flutter/services.dart'; // For orientation lock
 
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
@@ -21,7 +23,7 @@ import 'theme/app_theme.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize path helper for relative image paths
+  // Initialize path helper for relativ00e image paths
   await initPathHelper();
 
   // Initialize Firebase
@@ -29,11 +31,16 @@ void main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  // Lock orientation to landscape
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+
   runApp(
     MultiProvider(
       providers: [
-        // Legacy provider - still used by Inventory, Schedule, Expense, DoctorProfile
-        ChangeNotifierProvider(create: (_) => AppState()),
+        // AppState removed
 
         // New focused providers
         ChangeNotifierProvider(create: (_) => AuthProvider()),

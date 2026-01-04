@@ -1,5 +1,6 @@
 class CallReport {
   final String id;
+  final String doctorId; // NEW: Doctor ID for reliable cleanup
   final String doctorName;
   final String visualAidName;
   final DateTime date;
@@ -12,6 +13,7 @@ class CallReport {
 
   CallReport(
       {required this.id,
+      this.doctorId = '', // Default empty for backward compatibility
       required this.doctorName,
       required this.visualAidName,
       required this.date,
@@ -24,6 +26,7 @@ class CallReport {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'doctorId': doctorId,
         'doctorName': doctorName,
         'visualAidName': visualAidName,
         'date': date.toIso8601String(),
@@ -37,6 +40,7 @@ class CallReport {
 
   factory CallReport.fromJson(Map<String, dynamic> json) => CallReport(
       id: json['id'],
+      doctorId: json['doctorId'] ?? '', // Backward compatibility
       doctorName: json['doctorName'],
       visualAidName: json['visualAidName'],
       date: DateTime.parse(json['date']),
@@ -84,20 +88,24 @@ class Doctor {
   final String phone;
   final String email;
   final String address;
-  final String dob; // New: Date of Birth
-  final String? imagePath; // New: Profile Picture Path
+  final String dob; // Date of Birth
+  final String? imagePath; // Profile Picture Path
+  final DateTime createdAt; // Track when doctor was added
   final List<VisualAid> visualAids;
 
   Doctor(
       {required this.id,
       required this.name,
-      this.hospital = "General Clinic",
+      this.hospital = "", // No default - user sets it
       this.phone = "",
       this.email = "",
       this.address = "",
-      this.dob = "", // Default empty
-      this.imagePath, // Default null
-      this.visualAids = const []});
+      this.dob = "",
+      this.imagePath,
+      DateTime? createdAt,
+      List<VisualAid>? visualAids}) // Make mutable
+      : createdAt = createdAt ?? DateTime.now(),
+        visualAids = visualAids ?? []; // Mutable list, not const!
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -106,20 +114,24 @@ class Doctor {
         'phone': phone,
         'email': email,
         'address': address,
-        'dob': dob, // Save DOB
-        'imagePath': imagePath, // Save Image
+        'dob': dob,
+        'imagePath': imagePath,
+        'createdAt': createdAt.toIso8601String(), // Save creation date
         'visualAids': visualAids.map((v) => v.toJson()).toList()
       };
 
   factory Doctor.fromJson(Map<String, dynamic> json) => Doctor(
       id: json['id'],
       name: json['name'],
-      hospital: json['hospital'] ?? "General Clinic",
+      hospital: json['hospital'] ?? "", // No default
       phone: json['phone'] ?? "",
       email: json['email'] ?? "",
       address: json['address'] ?? "",
-      dob: json['dob'] ?? "", // Load DOB
-      imagePath: json['imagePath'], // Load Image
+      dob: json['dob'] ?? "",
+      imagePath: json['imagePath'],
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : DateTime.now(), // Default for legacy data
       visualAids: (json['visualAids'] as List)
           .map((v) => VisualAid.fromJson(v))
           .toList());
@@ -129,7 +141,8 @@ class Category {
   final String id;
   final String name;
   final List<Doctor> doctors;
-  Category({required this.id, required this.name, this.doctors = const []});
+  Category({required this.id, required this.name, List<Doctor>? doctors})
+      : doctors = doctors ?? []; // Mutable list, not const!
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -217,4 +230,3 @@ class ExpenseItem {
       date: DateTime.parse(json['date']),
       notes: json['notes'] ?? '');
 }
-

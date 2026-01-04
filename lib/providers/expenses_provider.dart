@@ -88,22 +88,9 @@ class ExpensesProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default expenses for first-time users
+  /// Get default expenses for first-time users (empty for production)
   List<ExpenseItem> _getDefaultExpenses() {
-    return [
-      ExpenseItem(
-          id: 'e1',
-          category: 'Travel',
-          amount: 450,
-          date: DateTime.now(),
-          notes: 'Cab to Apollo Hospital'),
-      ExpenseItem(
-          id: 'e2',
-          category: 'Food',
-          amount: 200,
-          date: DateTime.now().subtract(const Duration(days: 1)),
-          notes: 'Lunch with Dr. Gupta'),
-    ];
+    return []; // Start fresh - no demo data
   }
 
   /// Save expenses to SharedPreferences

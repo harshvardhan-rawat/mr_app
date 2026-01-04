@@ -49,6 +49,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Use modular providers
     var settingsProvider = context.watch<SettingsProvider>();
     var navigationProvider = context.watch<NavigationProvider>();
+    var appointmentsProvider = context.watch<AppointmentsProvider>();
+    var inventoryProvider = context.watch<InventoryProvider>();
+    var doctorsProvider = context.watch<DoctorsProvider>();
+
+    // Calculate Notification Count
+    int notificationCount = 0;
+
+    // 1. Upcoming Appointments
+    notificationCount += appointmentsProvider.upcomingAppointments.length;
+
+    // 2. Low Stock Items (< 20)
+    notificationCount += inventoryProvider.lowStockCount;
+
+    // 3. Birthdays (Today & Tomorrow)
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
+    for (final cat in doctorsProvider.categories) {
+      for (final doc in cat.doctors) {
+        if (doc.dob.isEmpty) continue;
+        try {
+          final parts = doc.dob.split('/'); // d/m/y
+          if (parts.length == 3) {
+            final d = int.parse(parts[0]);
+            final m = int.parse(parts[1]);
+            if ((d == now.day && m == now.month) ||
+                (d == tomorrow.day && m == tomorrow.month)) {
+              notificationCount++;
+            }
+          }
+        } catch (_) {}
+      }
+    }
 
     // Global Error Listener for SettingsProvider
     if (settingsProvider.hasError) {
@@ -120,7 +152,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(
                 child: Column(
                   children: [
-                    _buildHeader(context, settingsProvider, navigationProvider),
+                    _buildHeader(context, settingsProvider, navigationProvider,
+                        notificationCount),
                     Expanded(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
@@ -159,63 +192,159 @@ class _DashboardScreenState extends State<DashboardScreen> {
         TextEditingController(text: settingsProvider.contactPhone);
     final locCtrl = TextEditingController(text: settingsProvider.location);
 
+    // Helper for building text fields with consistent style
+    Widget buildField(String label, IconData icon, TextEditingController ctrl,
+        {TextInputType? type}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: TextField(
+          controller: ctrl,
+          keyboardType: type ?? TextInputType.text,
+          style: const TextStyle(
+              color: Color(0xFF1A1F36), fontWeight: FontWeight.w500),
+          decoration: InputDecoration(
+            labelText: label,
+            labelStyle: TextStyle(color: Colors.grey.shade600),
+            floatingLabelStyle: const TextStyle(color: Color(0xFF5B58EB)),
+            prefixIcon: Icon(icon, size: 20, color: const Color(0xFF5B58EB)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    BorderSide(color: Colors.grey.withValues(alpha: 0.2))),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide:
+                    const BorderSide(color: Color(0xFF5B58EB), width: 2)),
+            filled: true,
+            fillColor: Colors.grey.withValues(alpha: 0.05),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+        ),
+      );
+    }
+
     showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
-              title: const Text("Edit Company Profile"),
-              content: SingleChildScrollView(
+        builder: (ctx) => Dialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24)),
+              insetPadding: const EdgeInsets.all(24),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 450),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(
-                            labelText: "Representative Name")),
-                    TextField(
-                        controller: companyCtrl,
-                        decoration:
-                            const InputDecoration(labelText: "Company Name")),
-                    TextField(
-                        controller: emailCtrl,
-                        decoration: const InputDecoration(labelText: "Email")),
-                    TextField(
-                        controller: phoneCtrl,
-                        decoration: const InputDecoration(labelText: "Phone")),
-                    TextField(
-                        controller: locCtrl,
-                        decoration: const InputDecoration(
-                            labelText: "Region/Location")),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                        onPressed: () async {
-                          Navigator.pop(ctx); // Close dialog first
-                          final result =
-                              await InAppImagePicker.pickSingleImage(ctx);
-                          if (result != null) {
-                            settingsProvider.setCompanyLogoPath(result);
-                          }
-                        },
-                        icon: const Icon(Icons.image),
-                        label: const Text("Change Logo"))
+                    const Text("Edit Company Profile",
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1A1F36))),
+                    const SizedBox(height: 12),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.only(top: 12),
+                        children: [
+                          buildField("Representative Name",
+                              Icons.person_outline, nameCtrl,
+                              type: TextInputType.name),
+                          buildField(
+                              "Company Name", Icons.business, companyCtrl,
+                              type: TextInputType.text),
+                          buildField(
+                              "Email Address", Icons.email_outlined, emailCtrl,
+                              type: TextInputType.emailAddress),
+                          buildField(
+                              "Phone Number", Icons.phone_outlined, phoneCtrl,
+                              type: TextInputType.phone),
+                          buildField("Region / Location",
+                              Icons.location_on_outlined, locCtrl,
+                              type: TextInputType.text),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                // Don't pop dialog, just pick image
+                                final result =
+                                    await InAppImagePicker.pickSingleImage(ctx);
+                                if (result != null) {
+                                  settingsProvider.setCompanyLogoPath(result);
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  side: const BorderSide(
+                                      color: Color(0xFF5B58EB)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              icon: const Icon(
+                                  Icons.add_photo_alternate_rounded,
+                                  size: 20,
+                                  color: Color(0xFF5B58EB)),
+                              label: const Text("Change Profile User Picture",
+                                  style: TextStyle(
+                                      color: Color(0xFF5B58EB),
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: Text("Cancel",
+                                  style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontWeight: FontWeight.w600))),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                              onPressed: () {
+                                settingsProvider.updateProfileDetails(
+                                    name: nameCtrl.text,
+                                    company: companyCtrl.text,
+                                    email: emailCtrl.text,
+                                    phone: phoneCtrl.text,
+                                    loc: locCtrl.text);
+                                Navigator.pop(ctx);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF5B58EB),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              child: const Text("Save Changes",
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.bold))),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text("Cancel")),
-                TextButton(
-                    onPressed: () {
-                      settingsProvider.updateProfileDetails(
-                          name: nameCtrl.text,
-                          company: companyCtrl.text,
-                          email: emailCtrl.text,
-                          phone: phoneCtrl.text,
-                          loc: locCtrl.text);
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text("Save")),
-              ],
             ));
   }
 
@@ -361,7 +490,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildHeader(BuildContext context, SettingsProvider settingsProvider,
-      NavigationProvider navigationProvider) {
+      NavigationProvider navigationProvider, int notificationCount) {
     // Sync Search Controller
     if (_searchCtrl.text != navigationProvider.searchQuery) {
       _searchCtrl.text = navigationProvider.searchQuery;
@@ -466,26 +595,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // Notification Button
               ScaleTap(
                 onPressed: () => _showNotificationDialog(context),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(50),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                    child: Container(
-                      width: 45,
-                      height: 45,
-                      decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.65),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.8)),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.blue.withValues(alpha: 0.05),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10))
-                          ]),
-                      child: const Icon(Icons.notifications_none_rounded,
-                          color: Colors.grey),
+                child: Badge(
+                  isLabelVisible: notificationCount > 0,
+                  label: Text("$notificationCount"),
+                  backgroundColor: Colors.redAccent,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(50),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                      child: Container(
+                        width: 45,
+                        height: 45,
+                        decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.8)),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.blue.withValues(alpha: 0.05),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 10))
+                            ]),
+                        child: const Icon(Icons.notifications_none_rounded,
+                            color: Colors.grey),
+                      ),
                     ),
                   ),
                 ),
@@ -584,13 +718,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showNotificationDialog(BuildContext context) {
-    // Use new modular providers for data access
+    // Use modular providers for data access
     var appointmentsProvider = context.read<AppointmentsProvider>();
     var inventoryProvider = context.read<InventoryProvider>();
     var doctorsProvider = context.read<DoctorsProvider>();
 
     final upcomingAppointments = appointmentsProvider.upcomingAppointments;
 
+    // Filter using InventoryProvider and correct threshold (< 20)
     final lowStockItems = inventoryProvider.lowStockItems;
 
     // BIRTHDAY LOGIC

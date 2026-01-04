@@ -2,7 +2,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/data_models.dart';
-import '../../providers/app_state.dart';
+import '../../providers/inventory_provider.dart';
+import '../../providers/doctors_provider.dart';
+import '../../providers/navigation_provider.dart';
 import '../../widgets/common_widgets.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -17,17 +19,20 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    var state = context.watch<AppState>();
-    final filteredItems = state.inventory.where((item) {
+    var inventoryProvider = context.watch<InventoryProvider>();
+    var navProvider = context.watch<NavigationProvider>();
+
+    final filteredItems = inventoryProvider.inventory.where((item) {
       final matchesType = _filterType == "All" || item.type == _filterType;
-      final matchesSearch =
-          item.name.toLowerCase().contains(state.searchQuery.toLowerCase());
+      final matchesSearch = item.name
+          .toLowerCase()
+          .contains(navProvider.searchQuery.toLowerCase());
       return matchesType && matchesSearch;
     }).toList();
 
-    final totalItems = state.inventory.length;
-    final lowStockCount = state.inventory.where((i) => i.quantity < 10).length;
-    final totalQuantity = state.inventory.fold(0, (sum, i) => sum + i.quantity);
+    final totalItems = inventoryProvider.totalItems;
+    final lowStockCount = inventoryProvider.lowStockCount;
+    final totalQuantity = inventoryProvider.totalQuantity;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -35,7 +40,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
           ? GradientFloatingActionButton(
               icon: Icons.add,
               label: "Add New Item",
-              onPressed: () => _showAddEditItemDialog(context, state),
+              onPressed: () =>
+                  _showAddEditItemDialog(context, inventoryProvider),
             )
           : null,
       body: SingleChildScrollView(
@@ -196,7 +202,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   return RepaintBoundary(
                     child: StaggeredItem(
                         index: index + 4,
-                        child: _buildInventoryCard(context, state, item)),
+                        child: _buildInventoryCard(
+                            context, inventoryProvider, item)),
                   );
                 },
               ),
@@ -207,19 +214,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Widget _buildInventoryCard(
-      BuildContext context, AppState state, InventoryItem item) {
-    final isLow = item.quantity < 10;
+      BuildContext context, InventoryProvider provider, InventoryItem item) {
+    final isLow = item.quantity < 20;
     Color typeColor;
     IconData typeIcon;
 
     switch (item.type) {
       case 'Tablet':
         typeColor = Colors.blue;
-        typeIcon = Icons.tablet_mac;
+        typeIcon = Icons.circle;
         break;
       case 'Syrup':
         typeColor = Colors.orange;
-        typeIcon = Icons.liquor;
+        typeIcon = Icons.medication_liquid;
         break;
       case 'Injection':
         typeColor = Colors.redAccent;
@@ -285,10 +292,29 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       constraints: const BoxConstraints(),
                       onSelected: (val) {
                         if (val == 'edit') {
-                          _showAddEditItemDialog(context, state, item: item);
+                          _showAddEditItemDialog(context, provider, item: item);
                         }
                         if (val == 'delete') {
-                          state.deleteInventoryItem(item.id);
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text("Delete Item?"),
+                              content: Text(
+                                  "Are you sure you want to delete \"${item.name}\"?"),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text("Cancel")),
+                                TextButton(
+                                    onPressed: () {
+                                      provider.deleteInventoryItem(item.id);
+                                      Navigator.pop(ctx);
+                                    },
+                                    child: const Text("Delete",
+                                        style: TextStyle(color: Colors.red))),
+                              ],
+                            ),
+                          );
                         }
                       },
                       itemBuilder: (c) => [
@@ -376,14 +402,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       children: [
                         _buildStockBtn(Icons.remove, () {
                           if (item.quantity > 0) {
-                            state.updateStock(item.id, item.quantity - 1);
+                            provider.updateStock(item.id, item.quantity - 1);
                           }
                         }),
                         const SizedBox(width: 6),
                         Expanded(
                           child: InkWell(
                             onTap: () =>
-                                _showDispenseDialog(context, state, item),
+                                _showDispenseDialog(context, provider, item),
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
                               height: 28,
@@ -402,7 +428,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         ),
                         const SizedBox(width: 6),
                         _buildStockBtn(Icons.add, () {
-                          state.updateStock(item.id, item.quantity + 1);
+                          provider.updateStock(item.id, item.quantity + 1);
                         }),
                       ],
                     )
@@ -431,7 +457,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  void _showAddEditItemDialog(BuildContext context, AppState state,
+  void _showAddEditItemDialog(BuildContext context, InventoryProvider provider,
       {InventoryItem? item}) {
     final isEdit = item != null;
     final nameCtrl = TextEditingController(text: isEdit ? item.name : "");
@@ -443,32 +469,47 @@ class _InventoryScreenState extends State<InventoryScreen> {
         context: context,
         builder: (ctx) => StatefulBuilder(
               builder: (context, setSt) => AlertDialog(
-                title: Text(isEdit ? "Edit Item" : "Add Inventory Item"),
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(
-                          labelText: "Item Name",
-                          prefixIcon: Icon(Icons.label_outline))),
-                  const SizedBox(height: 12),
-                  TextField(
-                      controller: qtyCtrl,
-                      decoration: const InputDecoration(
-                          labelText: "Quantity",
-                          prefixIcon: Icon(Icons.numbers)),
-                      keyboardType: TextInputType.number),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                      value: type,
-                      decoration: const InputDecoration(
-                          labelText: "Type",
-                          prefixIcon: Icon(Icons.category_outlined)),
-                      items: ['Tablet', 'Syrup', 'Capsule', 'Injection', 'Gel']
-                          .map(
-                              (t) => DropdownMenuItem(value: t, child: Text(t)))
-                          .toList(),
-                      onChanged: (v) => setSt(() => type = v!))
-                ]),
+                titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                title: Text(isEdit ? "Edit Item" : "Add Inventory Item",
+                    style: const TextStyle(fontSize: 18)),
+                content: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    TextField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                            labelText: "Item Name",
+                            prefixIcon: Icon(Icons.label_outline),
+                            isDense: true)),
+                    const SizedBox(height: 12),
+                    TextField(
+                        controller: qtyCtrl,
+                        decoration: const InputDecoration(
+                            labelText: "Quantity",
+                            prefixIcon: Icon(Icons.numbers),
+                            isDense: true),
+                        keyboardType: TextInputType.number),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                        value: type,
+                        decoration: const InputDecoration(
+                            labelText: "Type",
+                            prefixIcon: Icon(Icons.category_outlined),
+                            isDense: true),
+                        items: [
+                          'Tablet',
+                          'Syrup',
+                          'Capsule',
+                          'Injection',
+                          'Gel'
+                        ]
+                            .map((t) =>
+                                DropdownMenuItem(value: t, child: Text(t)))
+                            .toList(),
+                        onChanged: (v) => setSt(() => type = v!))
+                  ]),
+                ),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
@@ -478,106 +519,146 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         if (nameCtrl.text.isNotEmpty &&
                             qtyCtrl.text.isNotEmpty) {
                           if (isEdit) {
-                            state.editInventoryItem(item.id, nameCtrl.text,
+                            provider.editInventoryItem(item.id, nameCtrl.text,
                                 int.parse(qtyCtrl.text), type);
                           } else {
-                            state.addInventoryItem(
+                            provider.addInventoryItem(
                                 nameCtrl.text, int.parse(qtyCtrl.text), type);
                           }
                           Navigator.pop(ctx);
                         }
                       },
-                      child: Text(isEdit ? "Save Changes" : "Add Item"))
+                      child: Text(isEdit ? "Save" : "Add"))
                 ],
               ),
             ));
   }
 
   void _showDispenseDialog(
-      BuildContext context, AppState state, InventoryItem item) {
+      BuildContext context, InventoryProvider provider, InventoryItem item) {
+    var doctorsProvider = context.read<DoctorsProvider>();
     final qtyCtrl = TextEditingController(text: "1");
     // Sort doctors alphabetically
-    final allDoctors = state.categories.expand((c) => c.doctors).toList()
+    final allDoctors = doctorsProvider.categories
+        .expand((c) => c.doctors)
+        .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
 
     Doctor? selectedDoctor = allDoctors.isNotEmpty ? allDoctors.first : null;
 
     showDialog(
         context: context,
-        builder: (ctx) => StatefulBuilder(
-            builder: (context, setState) => AlertDialog(
-                  title: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Dispense ${item.name}"),
-                      Text("Current stock: ${item.quantity}",
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
-                    ],
-                  ),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Doctor Selector
-                      DropdownButtonFormField<Doctor>(
-                          value: selectedDoctor,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                              labelText: "Assign to Doctor (Optional)",
-                              prefixIcon: Icon(Icons.person_outline),
-                              border: OutlineInputBorder()),
-                          items: allDoctors
-                              .map((d) => DropdownMenuItem(
-                                    value: d,
-                                    child: Text(d.name,
-                                        overflow: TextOverflow.ellipsis),
-                                  ))
-                              .toList(),
-                          onChanged: (d) => setState(() => selectedDoctor = d)),
-                      const SizedBox(height: 16),
-                      TextField(
-                          controller: qtyCtrl,
-                          decoration: const InputDecoration(
-                              labelText: "Quantity",
-                              suffixText: "units",
-                              prefixIcon: Icon(Icons.shopping_bag_outlined),
-                              border: OutlineInputBorder()),
-                          keyboardType: TextInputType.number,
-                          autofocus: true),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text("Cancel")),
-                    ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF5B58EB),
-                            foregroundColor: Colors.white),
-                        onPressed: () {
-                          int q = int.tryParse(qtyCtrl.text) ?? 0;
-                          if (q > 0 && q <= item.quantity) {
-                            state.updateStock(item.id, item.quantity - q);
+        builder: (ctx) => Scaffold(
+              backgroundColor: Colors.transparent,
+              body: Center(
+                child: SingleChildScrollView(
+                  child: StatefulBuilder(
+                    builder: (context, setState) => Dialog(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Title
+                            Text("Dispense ${item.name}",
+                                style: const TextStyle(
+                                    fontSize: 20, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 4),
+                            Text("Current stock: ${item.quantity}",
+                                style: TextStyle(
+                                    fontSize: 13, color: Colors.grey.shade600)),
+                            const SizedBox(height: 24),
 
-                            // Optional: Log this as a "Visit Report" automatically?
-                            // For now we just deduct stock.
-                            if (selectedDoctor != null) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                  content: Text(
-                                      "Dispensed $q ${item.name} to ${selectedDoctor!.name}")));
-                            }
+                            // Doctor Selector
+                            DropdownButtonFormField<Doctor>(
+                                value: selectedDoctor,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                    labelText: "Assign to Doctor (Optional)",
+                                    prefixIcon:
+                                        const Icon(Icons.person_outline),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12))),
+                                items: allDoctors
+                                    .map((d) => DropdownMenuItem(
+                                          value: d,
+                                          child: Text(d.name,
+                                              overflow: TextOverflow.ellipsis),
+                                        ))
+                                    .toList(),
+                                onChanged: (d) =>
+                                    setState(() => selectedDoctor = d)),
+                            const SizedBox(height: 16),
+                            // Quantity Input
+                            TextField(
+                                controller: qtyCtrl,
+                                decoration: InputDecoration(
+                                    labelText: "Quantity",
+                                    suffixText: "units",
+                                    prefixIcon:
+                                        const Icon(Icons.shopping_bag_outlined),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12))),
+                                keyboardType: TextInputType.number,
+                                autofocus: true),
+                            const SizedBox(height: 24),
 
-                            Navigator.pop(ctx);
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        "Invalid quantity! check stock.")));
-                          }
-                        },
-                        icon: const Icon(Icons.check),
-                        label: const Text("Confirm Dispense"))
-                  ],
-                )));
+                            // Actions
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(ctx),
+                                    child: const Text("Cancel")),
+                                const SizedBox(width: 12),
+                                ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF5B58EB),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 20, vertical: 12)),
+                                    onPressed: () {
+                                      int q = int.tryParse(qtyCtrl.text) ?? 0;
+                                      if (q > 0 && q <= item.quantity) {
+                                        provider.updateStock(
+                                            item.id, item.quantity - q);
+
+                                        if (selectedDoctor != null) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(SnackBar(
+                                                  content: Text(
+                                                      "Dispensed $q ${item.name} to ${selectedDoctor!.name}")));
+                                        }
+
+                                        Navigator.pop(ctx);
+                                      } else {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(const SnackBar(
+                                                content: Text(
+                                                    "Invalid quantity! check stock.")));
+                                      }
+                                    },
+                                    icon: const Icon(Icons.check, size: 18),
+                                    label: const Text("Confirm Dispense"))
+                              ],
+                            )
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ));
   }
 }
