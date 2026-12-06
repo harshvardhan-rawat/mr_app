@@ -22,6 +22,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>VisualPro uses your photos to add slides to visual aids and pictures to doctor profiles.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>VisualPro uses the camera to take pictures for slides and doctor profiles.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>VisualPro records your location with each call report to log where the visit took place.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

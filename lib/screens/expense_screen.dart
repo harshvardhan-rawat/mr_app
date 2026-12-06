@@ -497,102 +497,123 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                     color: Colors.red)),
                             child: Container(
                               margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
                               decoration: BoxDecoration(
-                                  color: Colors.white.withValues(
-                                      alpha:
-                                          0.95), // High opacity for visibility
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [
-                                    BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.04),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2))
-                                  ]),
-                              child: Row(
-                                children: [
-                                  Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                          color: _getColorForCategory(
-                                                  expense.category)
-                                              .withValues(alpha: 0.1),
-                                          shape: BoxShape.circle),
-                                      child: Icon(
-                                          _getIconForCategory(expense.category),
-                                          size: 20,
-                                          color: _getColorForCategory(
-                                              expense.category))),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                      child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                        Text(expense.category,
-                                            style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 15,
-                                                color:
-                                                    const Color(0xFF1A1F36))),
-                                        if (expense.notes.isNotEmpty)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 2),
-                                            child: Text(expense.notes,
-                                                style: GoogleFonts.inter(
-                                                    color: Colors.grey.shade600,
-                                                    fontSize: 12)),
-                                          )
-                                      ])),
-                                  Text("₹${expense.amount.toStringAsFixed(0)}",
-                                      style: GoogleFonts.outfit(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 18,
-                                          color: const Color(0xFF1A1F36))),
-                                  PopupMenuButton<String>(
-                                      padding: EdgeInsets.zero,
-                                      icon: const Icon(Icons.more_vert,
-                                          size: 18, color: Colors.grey),
-                                      onSelected: (value) {
-                                        if (value == 'edit') {
-                                          _showEditExpenseDialog(context,
-                                              expensesProvider, expense);
-                                        }
-                                        if (value == 'delete') {
-                                          expensesProvider
-                                              .deleteExpense(expense.id);
-                                        }
-                                      },
-                                      itemBuilder: (BuildContext context) =>
-                                          <PopupMenuEntry<String>>[
-                                            const PopupMenuItem<String>(
-                                                value: 'edit',
-                                                child: Row(children: [
-                                                  Icon(Icons.edit,
-                                                      size: 16,
-                                                      color: Colors.blue),
-                                                  SizedBox(width: 8),
-                                                  Text('Edit',
-                                                      style: TextStyle(
-                                                          fontSize: 13))
-                                                ])),
-                                            const PopupMenuItem<String>(
-                                                value: 'delete',
-                                                child: Row(children: [
-                                                  Icon(Icons.delete,
-                                                      size: 16,
-                                                      color: Colors.red),
-                                                  SizedBox(width: 8),
-                                                  Text('Delete',
-                                                      style: TextStyle(
-                                                          color: Colors.red,
-                                                          fontSize: 13))
-                                                ]))
-                                          ]),
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                      color: const Color(0xFF1A237E)
+                                          .withValues(alpha: 0.06),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 6)),
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.03),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2)),
                                 ],
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 12),
+                                decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.98),
+                                        Colors.white.withValues(alpha: 0.92),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.9))),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                            color: _getColorForCategory(
+                                                    expense.category)
+                                                .withValues(alpha: 0.1),
+                                            shape: BoxShape.circle),
+                                        child: Icon(
+                                            _getIconForCategory(
+                                                expense.category),
+                                            size: 20,
+                                            color: _getColorForCategory(
+                                                expense.category))),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                        child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                          Text(expense.category,
+                                              style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 15,
+                                                  color:
+                                                      const Color(0xFF1A1F36))),
+                                          if (expense.notes.isNotEmpty)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 2),
+                                              child: Text(expense.notes,
+                                                  style: GoogleFonts.inter(
+                                                      color:
+                                                          Colors.grey.shade600,
+                                                      fontSize: 12)),
+                                            )
+                                        ])),
+                                    Text(
+                                        "₹${expense.amount.toStringAsFixed(0)}",
+                                        style: GoogleFonts.outfit(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 18,
+                                            color: const Color(0xFF1A1F36))),
+                                    PopupMenuButton<String>(
+                                        padding: EdgeInsets.zero,
+                                        icon: const Icon(Icons.more_vert,
+                                            size: 18, color: Colors.grey),
+                                        onSelected: (value) {
+                                          if (value == 'edit') {
+                                            _showEditExpenseDialog(context,
+                                                expensesProvider, expense);
+                                          }
+                                          if (value == 'delete') {
+                                            expensesProvider
+                                                .deleteExpense(expense.id);
+                                          }
+                                        },
+                                        itemBuilder: (BuildContext context) =>
+                                            <PopupMenuEntry<String>>[
+                                              const PopupMenuItem<String>(
+                                                  value: 'edit',
+                                                  child: Row(children: [
+                                                    Icon(Icons.edit,
+                                                        size: 16,
+                                                        color: Colors.blue),
+                                                    SizedBox(width: 8),
+                                                    Text('Edit',
+                                                        style: TextStyle(
+                                                            fontSize: 13))
+                                                  ])),
+                                              const PopupMenuItem<String>(
+                                                  value: 'delete',
+                                                  child: Row(children: [
+                                                    Icon(Icons.delete,
+                                                        size: 16,
+                                                        color: Colors.red),
+                                                    SizedBox(width: 8),
+                                                    Text('Delete',
+                                                        style: TextStyle(
+                                                            color: Colors.red,
+                                                            fontSize: 13))
+                                                  ])),
+                                            ]),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -667,15 +688,27 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.7),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.98),
+                            Colors.white.withValues(alpha: 0.90),
+                          ],
+                        ),
                         shape: BoxShape.circle,
                         border: Border.all(
                             color: color.withValues(alpha: 0.3), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                              color: color.withValues(alpha: 0.15),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4))
+                              color: const Color(0xFF1A237E)
+                                  .withValues(alpha: 0.08),
+                              blurRadius: 12,
+                              offset: const Offset(0, 6)),
+                          BoxShadow(
+                              color: color.withValues(alpha: 0.12),
+                              blurRadius: 6,
+                              offset: const Offset(0, 3)),
                         ]),
                     child:
                         Icon(_getIconForCategory(cat), color: color, size: 22),

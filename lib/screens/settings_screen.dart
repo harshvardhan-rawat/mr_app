@@ -49,11 +49,33 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       _buildActionTile(context, "Log Out",
                           "Sign out of your account", Icons.logout, () async {
-                        // 1. Mark as logged out in state provider (updates UI immediately)
-                        await context.read<AuthProvider>().logout();
+                        final authProvider = context.read<AuthProvider>();
 
-                        // 2. Clear credentials and Firebase session
-                        await AuthService().logout();
+                        // 1. Release the access code in Firebase
+                        final released = await AuthService().logout();
+
+                        // 2. Mark as logged out in state provider
+                        await authProvider.logout();
+
+                        if (!released && context.mounted) {
+                          await showDialog<void>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                    title: const Text("Logged out offline"),
+                                    content: const Text(
+                                        "You're logged out on this device, but the "
+                                        "access code couldn't be released because "
+                                        "there's no connection. It will be released "
+                                        "the next time you log in on this device. "
+                                        "Until then, the code can't be used on "
+                                        "another device."),
+                                    actions: [
+                                      TextButton(
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: const Text("OK"))
+                                    ],
+                                  ));
+                        }
 
                         if (context.mounted) {
                           Navigator.pushAndRemoveUntil(

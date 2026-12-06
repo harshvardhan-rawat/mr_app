@@ -366,64 +366,87 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: 260,
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.65), // Light glass
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
+        // Multi-layer shadows for floating effect on all platforms
         boxShadow: [
+          // Primary shadow - creates depth
           BoxShadow(
-              color: Colors.blue.withValues(alpha: 0.05),
-              blurRadius: 20,
-              offset: const Offset(0, 10))
+              color: const Color(0xFF1A237E).withValues(alpha: 0.12),
+              blurRadius: 30,
+              offset: const Offset(0, 15),
+              spreadRadius: 0),
+          // Secondary shadow - softer ambient
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
+              spreadRadius: 0),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-          child: Column(
-            children: [
-              const SizedBox(
-                  height: 12), // Reduced from 40 to align with header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                        height: 45,
-                        child: getUniversalImage('assets/logotransp.png',
-                            fit: BoxFit.contain))
-                  ],
-                ),
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              // Gradient for glass sheen effect
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.92),
+                  Colors.white.withValues(alpha: 0.80),
+                ],
               ),
-              const SizedBox(height: 40),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: [
-                          _buildNavItem(0, Icons.dashboard_rounded, "Dashboard",
-                              navigationProvider),
-                          _buildNavItem(1, Icons.people_rounded, "Doctors",
-                              navigationProvider),
-                          _buildNavItem(2, Icons.analytics_rounded, "Reports",
-                              navigationProvider),
-                          _buildNavItem(3, Icons.inventory_2_rounded,
-                              "Inventory", navigationProvider),
-                          _buildNavItem(4, Icons.calendar_month_rounded,
-                              "Schedule", navigationProvider),
-                          _buildNavItem(5, Icons.receipt_long_rounded,
-                              "Expenses", navigationProvider),
-                        ],
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.95), width: 1.5),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(
+                    height: 12), // Reduced from 40 to align with header
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                          height: 45,
+                          child: getUniversalImage('assets/logotransp.png',
+                              fit: BoxFit.contain))
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 40),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          children: [
+                            _buildNavItem(0, Icons.dashboard_rounded,
+                                "Dashboard", navigationProvider),
+                            _buildNavItem(1, Icons.people_rounded, "Doctors",
+                                navigationProvider),
+                            _buildNavItem(2, Icons.analytics_rounded, "Reports",
+                                navigationProvider),
+                            _buildNavItem(3, Icons.inventory_2_rounded,
+                                "Inventory", navigationProvider),
+                            _buildNavItem(4, Icons.calendar_month_rounded,
+                                "Schedule", navigationProvider),
+                            _buildNavItem(5, Icons.receipt_long_rounded,
+                                "Expenses", navigationProvider),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-            ],
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
         ),
       ),
@@ -542,11 +565,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 margin: const EdgeInsets.only(right: 24),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
+                  // Enhanced shadows for floating effect
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.blue.withValues(alpha: 0.05),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5))
+                        color: const Color(0xFF1A237E).withValues(alpha: 0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8)),
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 6,
+                        offset: const Offset(0, 3)),
                   ],
                 ),
                 child: ClipRRect(
@@ -557,10 +585,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       height: 50,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.6),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.95),
+                              Colors.white.withValues(alpha: 0.85),
+                            ],
+                          ),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.5))),
+                              color: Colors.white.withValues(alpha: 0.9))),
                       child: TextField(
                         controller: _searchCtrl,
                         onChanged: (v) => navigationProvider.setSearchQuery(v),
@@ -592,33 +627,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           Row(
             children: [
-              // Notification Button
+              // Notification Button - Enhanced for Windows
               ScaleTap(
                 onPressed: () => _showNotificationDialog(context),
                 child: Badge(
                   isLabelVisible: notificationCount > 0,
                   label: Text("$notificationCount"),
                   backgroundColor: Colors.redAccent,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(50),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                      child: Container(
-                        width: 45,
-                        height: 45,
-                        decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.8)),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Colors.blue.withValues(alpha: 0.05),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 10))
-                            ]),
-                        child: const Icon(Icons.notifications_none_rounded,
-                            color: Colors.grey),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                            color:
+                                const Color(0xFF1A237E).withValues(alpha: 0.10),
+                            blurRadius: 15,
+                            offset: const Offset(0, 8)),
+                        BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 5,
+                            offset: const Offset(0, 3)),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(50),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                        child: Container(
+                          width: 45,
+                          height: 45,
+                          decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.95),
+                                  Colors.white.withValues(alpha: 0.85),
+                                ],
+                              ),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.9))),
+                          child: const Icon(Icons.notifications_none_rounded,
+                              color: Colors.grey),
+                        ),
                       ),
                     ),
                   ),
@@ -627,7 +679,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
               const SizedBox(width: 24),
 
-              // Glass User Badge (Top Right)
+              // Glass User Badge (Top Right) - Enhanced for Windows
               PopupMenuButton<String>(
                 offset: const Offset(0, 50),
                 shape: RoundedRectangleBorder(
@@ -665,46 +717,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ]),
                   ),
                 ],
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.8)),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.blue.withValues(alpha: 0.05),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10))
-                          ]),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Colors.white,
-                            backgroundImage:
-                                settingsProvider.companyLogoPath != null
-                                    ? getUniversalImageProvider(
-                                        settingsProvider.companyLogoPath!)
-                                    : null,
-                            child: settingsProvider.companyLogoPath == null
-                                ? const Icon(Icons.person,
-                                    size: 18, color: Colors.grey)
-                                : null,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(settingsProvider.userName,
-                              style: const TextStyle(
-                                  color: Color(0xFF1A1F36),
-                                  fontWeight: FontWeight.w600)),
-                        ],
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    boxShadow: [
+                      BoxShadow(
+                          color:
+                              const Color(0xFF1A237E).withValues(alpha: 0.10),
+                          blurRadius: 15,
+                          offset: const Offset(0, 8)),
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 5,
+                          offset: const Offset(0, 3)),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withValues(alpha: 0.95),
+                                Colors.white.withValues(alpha: 0.85),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.9))),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              radius: 16,
+                              backgroundColor: Colors.white,
+                              backgroundImage:
+                                  settingsProvider.companyLogoPath != null
+                                      ? getUniversalImageProvider(
+                                          settingsProvider.companyLogoPath!)
+                                      : null,
+                              child: settingsProvider.companyLogoPath == null
+                                  ? const Icon(Icons.person,
+                                      size: 18, color: Colors.grey)
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(settingsProvider.userName,
+                                style: const TextStyle(
+                                    color: Color(0xFF1A1F36),
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       ),
                     ),
                   ),

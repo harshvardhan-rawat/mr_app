@@ -28,10 +28,11 @@ class _LoginScreenState extends State<LoginScreen> {
         _errorMessage = null;
       });
 
-      // Validate code against Firebase
+      // Every code is validated against Firebase (no hard-coded bypass codes)
       String? error =
           await _authService.loginWithCode(_codeController.text.trim());
 
+      if (!mounted) return;
       setState(() => _isLoading = false);
 
       if (error == null) {
@@ -140,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             letterSpacing: 1.2),
                                         decoration: const InputDecoration(
                                             labelText: "Unique Access Code",
-                                            hintText: "e.g. VP101",
+                                            hintText: "Enter your access code",
                                             prefixIcon: Icon(Icons.qr_code,
                                                 color: AppColors.primary)),
                                         validator: (value) =>

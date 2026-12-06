@@ -92,6 +92,9 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
       hasPermission = true; // Try anyway
     }
 
+    // The picker may have been closed while the permission prompt was showing
+    if (!mounted) return;
+
     if (hasPermission) {
       await _loadAlbums();
     } else {
@@ -104,6 +107,7 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
   }
 
   Future<void> _loadAlbums() async {
+    if (!mounted) return;
     setState(() => _loading = true);
 
     try {
@@ -168,12 +172,15 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
         return b.images.length.compareTo(a.images.length);
       });
 
+      // The user may have closed the picker while photos were being scanned
+      if (!mounted) return;
       setState(() {
         _albums = albums;
         _selectedAlbum = albums.isNotEmpty ? albums.first : null;
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _loading = false;
         _error = 'Error loading images: $e';
@@ -264,33 +271,49 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
     );
 
     final List<String> savedPaths = [];
-    final appDir = await getApplicationDocumentsDirectory();
     const imagesFolderName = 'images';
-    final imagesDir = Directory('${appDir.path}/$imagesFolderName');
-    await imagesDir.create(recursive: true);
-
-    // Convert Set to List for indexed access
     final selectedList = _selectedPaths.toList();
-    for (int i = 0; i < selectedList.length; i++) {
-      try {
-        final sourceFile = File(selectedList[i]);
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final ext = selectedList[i].split('.').last.toLowerCase();
-        final fileName = 'picked_${timestamp}_$i.$ext';
-        final newPath = '${imagesDir.path}/$fileName';
+    int failed = 0;
 
-        await sourceFile.copy(newPath);
-        // Save relative path: images/filename.ext
-        savedPaths.add('$imagesFolderName/$fileName');
-      } catch (e) {
-        debugPrint('Error copying image: $e');
+    try {
+      final appDir = await getApplicationDocumentsDirectory();
+      final imagesDir = Directory('${appDir.path}/$imagesFolderName');
+      await imagesDir.create(recursive: true);
+
+      for (int i = 0; i < selectedList.length; i++) {
+        try {
+          final sourceFile = File(selectedList[i]);
+          final timestamp = DateTime.now().millisecondsSinceEpoch;
+          final ext = selectedList[i].split('.').last.toLowerCase();
+          final fileName = 'picked_${timestamp}_$i.$ext';
+          final newPath = '${imagesDir.path}/$fileName';
+
+          await sourceFile.copy(newPath);
+          // Save relative path: images/filename.ext
+          savedPaths.add('$imagesFolderName/$fileName');
+        } catch (e) {
+          failed++;
+          debugPrint('Error copying image: $e');
+        }
       }
+    } catch (e) {
+      // Couldn't prepare the app's image folder: nothing was copied
+      failed = selectedList.length;
+      debugPrint('Error preparing image folder: $e');
     }
 
-    if (mounted) {
-      Navigator.pop(context); // Close loading dialog
-      Navigator.pop(context, savedPaths); // Return relative paths
+    if (!mounted) return;
+    Navigator.pop(context); // Always close the loading dialog
+
+    if (failed > 0) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text(failed == selectedList.length
+              ? "Couldn't add the selected photos."
+              : "$failed of ${selectedList.length} photos couldn't be added.")));
     }
+    if (savedPaths.isEmpty && failed > 0) return; // Stay open to retry
+
+    Navigator.pop(context, savedPaths); // Return relative paths
   }
 
   void _showAlbumPicker() {
@@ -344,8 +367,8 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
                             ? Image.file(
                                 album.thumbnail!,
                                 fit: BoxFit.cover,
-                                cacheWidth: 112,
-                                cacheHeight: 112,
+                                // One dimension only keeps the aspect ratio
+                                cacheWidth: 160,
                                 errorBuilder: (_, __, ___) => Container(
                                   color: Colors.grey[800],
                                   child: const Icon(Icons.photo,
@@ -531,8 +554,8 @@ class _InAppImagePickerState extends State<InAppImagePicker> {
               Image.file(
                 item.file,
                 fit: BoxFit.cover,
-                cacheWidth: 600,
-                cacheHeight: 600,
+                // One dimension only keeps the aspect ratio (no squashing)
+                cacheWidth: 400,
                 filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => Container(
                   color: Colors.grey[850],

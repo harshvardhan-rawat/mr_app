@@ -69,12 +69,19 @@ class ImageHelper {
     return null;
   }
 
-  /// Delete an image from app storage
+  /// Delete an image from app storage.
+  /// Files outside the app's own storage (assets, network images, or files
+  /// elsewhere on the device) are never deleted.
   static Future<void> deleteImage(String? path) async {
     if (path == null || path.isEmpty) return;
+    if (path.startsWith('assets/') || path.startsWith('http')) return;
 
     try {
       final File file = await getResolvedFile(path);
+      if (!await isInAppStorage(file)) {
+        debugPrint('Not deleting file outside app storage: ${file.path}');
+        return;
+      }
       if (await file.exists()) {
         await file.delete();
         debugPrint('Deleted image: ${file.path}');

@@ -44,10 +44,10 @@ class CallReport {
       doctorName: json['doctorName'],
       visualAidName: json['visualAidName'],
       date: DateTime.parse(json['date']),
-      durationSeconds: json['durationSeconds'],
-      latitude: json['latitude'],
-      longitude: json['longitude'],
-      rating: json['rating'] ?? 0,
+      durationSeconds: (json['durationSeconds'] as num).toInt(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      rating: (json['rating'] as num?)?.toInt() ?? 0,
       promisedPrescription: json['promisedPrescription'] ?? false,
       feedbackNotes: json['feedbackNotes'] ?? "");
 }
@@ -69,10 +69,17 @@ class VisualAid {
         'slideNames': slideNames
       };
   factory VisualAid.fromJson(Map<String, dynamic> json) {
-    var paths = List<String>.from(json['slidePaths']);
+    var paths = List<String>.from(json['slidePaths'] ?? const []);
     var names = json['slideNames'] != null
         ? List<String>.from(json['slideNames'])
-        : List.generate(paths.length, (i) => "Slide ${i + 1}");
+        : <String>[];
+    // Keep one name per slide so screens indexing both lists can't go out of range
+    if (names.length > paths.length) {
+      names = names.sublist(0, paths.length);
+    }
+    while (names.length < paths.length) {
+      names.add("Slide ${names.length + 1}");
+    }
     return VisualAid(
         id: json['id'],
         name: json['name'],
@@ -170,7 +177,7 @@ class InventoryItem {
   factory InventoryItem.fromJson(Map<String, dynamic> json) => InventoryItem(
       id: json['id'],
       name: json['name'],
-      quantity: json['quantity'],
+      quantity: (json['quantity'] as num).toInt(),
       type: json['type']);
 }
 
@@ -226,7 +233,7 @@ class ExpenseItem {
   factory ExpenseItem.fromJson(Map<String, dynamic> json) => ExpenseItem(
       id: json['id'],
       category: json['category'],
-      amount: json['amount'],
+      amount: (json['amount'] as num).toDouble(),
       date: DateTime.parse(json['date']),
       notes: json['notes'] ?? '');
 }

@@ -131,7 +131,7 @@ class _VisualAidDetailScreenState extends State<VisualAidDetailScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Image(
                   image: getUniversalImageProvider(imagePath,
-                      width: 4000, height: 4000),
+                      width: 2560, height: 2560),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),

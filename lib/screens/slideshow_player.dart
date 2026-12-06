@@ -251,7 +251,8 @@ class _SlideshowPlayerState extends State<SlideshowPlayer> {
     if (!fullQuality && !path.startsWith('assets/')) {
       // Use screen-appropriate resolution for initial display
       // Full quality is loaded when user zooms in
-      return ResizeImage(provider, width: 1920, height: 1080);
+      // Fit inside 1920x1080 keeping the slide's aspect ratio (no stretching)
+      return fitResize(provider, width: 1920, height: 1080);
     }
 
     return provider;

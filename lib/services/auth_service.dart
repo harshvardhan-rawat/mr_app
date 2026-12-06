@@ -21,6 +21,9 @@ class AuthService {
   // 2. The Login Logic (Using Transactions for Atomicity)
   Future<String?> loginWithCode(String code) async {
     try {
+      // Release a code left over from an offline logout before taking a new one
+      await retryPendingRelease();
+
       final String deviceId = await getDeviceId();
 
       return await _db.runTransaction<String?>((transaction) async {
@@ -68,36 +71,68 @@ class AuthService {
     }
   }
 
+  static const String _pendingReleaseKey = 'pending_code_release';
+
   // 3. The Logout Logic
-  Future<void> logout() async {
+  /// Releases this device's access code in Firestore.
+  ///
+  /// Returns true when the code was released (or there was nothing to
+  /// release). Returns false when Firestore couldn't be reached: the code is
+  /// then kept locally and marked for release, and [retryPendingRelease]
+  /// releases it later (it runs automatically before the next login).
+  Future<bool> logout() async {
     final prefs = await SharedPreferences.getInstance();
     final String? code = prefs.getString('user_code');
 
-    if (code != null) {
-      try {
-        // Find code and release it in Firestore
-        final QuerySnapshot result = await _db
-            .collection('access_codes')
-            .where('code', isEqualTo: code)
-            .limit(1)
-            .get();
+    if (code == null) {
+      await prefs.remove(_pendingReleaseKey);
+      return true;
+    }
 
-        if (result.docs.isNotEmpty) {
-          await _db
-              .collection('access_codes')
-              .doc(result.docs.first.id)
-              .update({
-            'is_active': false,
-            'current_device_id': "",
-          });
-        }
-      } catch (e) {
-        debugPrint('Firestore logout error: $e');
+    try {
+      final String deviceId = await getDeviceId();
+
+      // Find code and release it in Firestore
+      final QuerySnapshot result = await _db
+          .collection('access_codes')
+          .where('code', isEqualTo: code)
+          .limit(1)
+          .get();
+
+      if (result.docs.isNotEmpty) {
+        final docRef = result.docs.first.reference;
+        await _db.runTransaction((transaction) async {
+          final fresh = await transaction.get(docRef);
+          final data = fresh.data() as Map<String, dynamic>? ?? {};
+          // Only release the code if THIS device holds it, so logging out
+          // here never kicks out another device that is using the code now.
+          if ((data['current_device_id'] ?? '') == deviceId) {
+            transaction.update(docRef, {
+              'is_active': false,
+              'current_device_id': "",
+            });
+          }
+        });
       }
+    } catch (e) {
+      debugPrint('Firestore logout error: $e');
+      // Keep user_code so the release can be retried later.
+      await prefs.setBool(_pendingReleaseKey, true);
+      return false;
+    }
 
-      // ONLY remove auth-related keys, NOT prefs.clear() which wipes everything!
-      await prefs.remove('user_code');
-      // Note: We keep device_unique_id so the device remains consistent if they log back in
+    // ONLY remove auth-related keys, NOT prefs.clear() which wipes everything!
+    await prefs.remove('user_code');
+    await prefs.remove(_pendingReleaseKey);
+    // Note: We keep device_unique_id so the device remains consistent if they log back in
+    return true;
+  }
+
+  /// Retries releasing a code whose logout happened while offline.
+  Future<void> retryPendingRelease() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_pendingReleaseKey) ?? false) {
+      await logout();
     }
   }
 }

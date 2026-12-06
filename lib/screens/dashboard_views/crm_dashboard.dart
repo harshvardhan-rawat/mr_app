@@ -245,16 +245,22 @@ class CRMDashboard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
+          // Primary shadow for depth
           BoxShadow(
-              color: Colors.blue.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 4))
+              color: const Color(0xFF1A237E).withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 6)),
+          // Subtle ambient shadow
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -263,10 +269,17 @@ class CRMDashboard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.80),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(20),
                     border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.4))),
+                        Border.all(color: Colors.white.withValues(alpha: 0.8))),
                 child: Row(
                   children: [
                     Container(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/data_models.dart';
+import '../utils/safe_storage.dart';
 
 /// Provider for Expenses management.
 /// Handles CRUD operations for expense items.
@@ -71,9 +72,10 @@ class ExpensesProvider extends ChangeNotifier {
       final String? encodedExp = prefs.getString('mr_app_expenses');
 
       if (encodedExp != null) {
-        _expenses = (jsonDecode(encodedExp) as List)
-            .map((json) => ExpenseItem.fromJson(json))
-            .toList();
+        final (items, skipped) = await decodeStoredList(
+            prefs, 'mr_app_expenses', encodedExp, ExpenseItem.fromJson);
+        _expenses = items;
+        _errorMessage = storedListWarning('expenses', skipped);
         _expenses.sort((a, b) => b.date.compareTo(a.date));
       } else {
         // Default demo data
@@ -88,9 +90,83 @@ class ExpensesProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default expenses for first-time users (empty for production)
+  /// Get default expenses for first-time users
   List<ExpenseItem> _getDefaultExpenses() {
-    return []; // Start fresh - no demo data
+    final now = DateTime.now();
+    return [
+      ExpenseItem(
+          id: 'exp_1',
+          category: 'Cab',
+          amount: 450.0,
+          date: now,
+          notes: 'Uber to Apollo Hospital'),
+      ExpenseItem(
+          id: 'exp_2',
+          category: 'Food',
+          amount: 280.0,
+          date: now,
+          notes: 'Lunch meeting with Dr. Sharma'),
+      ExpenseItem(
+          id: 'exp_3',
+          category: 'Fuel',
+          amount: 1200.0,
+          date: now.subtract(const Duration(days: 1)),
+          notes: 'Petrol for field visits'),
+      ExpenseItem(
+          id: 'exp_4',
+          category: 'Auto',
+          amount: 150.0,
+          date: now.subtract(const Duration(days: 1)),
+          notes: 'Auto to Fortis Hospital'),
+      ExpenseItem(
+          id: 'exp_5',
+          category: 'Hotel',
+          amount: 3500.0,
+          date: now.subtract(const Duration(days: 2)),
+          notes: 'Stay at Pune conference'),
+      ExpenseItem(
+          id: 'exp_6',
+          category: 'Print',
+          amount: 850.0,
+          date: now.subtract(const Duration(days: 2)),
+          notes: 'Product brochures printing'),
+      ExpenseItem(
+          id: 'exp_7',
+          category: 'Cab',
+          amount: 620.0,
+          date: now.subtract(const Duration(days: 3)),
+          notes: 'Ola to Kokilaben Hospital'),
+      ExpenseItem(
+          id: 'exp_8',
+          category: 'Food',
+          amount: 450.0,
+          date: now.subtract(const Duration(days: 3)),
+          notes: 'Team dinner'),
+      ExpenseItem(
+          id: 'exp_9',
+          category: 'Fuel',
+          amount: 980.0,
+          date: now.subtract(const Duration(days: 4)),
+          notes: 'Weekend travel refuel'),
+      ExpenseItem(
+          id: 'exp_10',
+          category: 'Auto',
+          amount: 180.0,
+          date: now.subtract(const Duration(days: 5)),
+          notes: 'Auto to Nanavati Hospital'),
+      ExpenseItem(
+          id: 'exp_11',
+          category: 'Food',
+          amount: 320.0,
+          date: now.subtract(const Duration(days: 5)),
+          notes: 'Coffee with distributor'),
+      ExpenseItem(
+          id: 'exp_12',
+          category: 'Print',
+          amount: 1250.0,
+          date: now.subtract(const Duration(days: 6)),
+          notes: 'Visual aid printing'),
+    ];
   }
 
   /// Save expenses to SharedPreferences

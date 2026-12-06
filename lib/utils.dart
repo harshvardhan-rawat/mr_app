@@ -51,6 +51,14 @@ Future<File> getResolvedFile(String path) async {
   return File(p.join(_appDocPath!, path));
 }
 
+/// True only for files inside this app's own documents folder.
+/// Used to make sure the app never deletes files it doesn't own
+/// (bundled assets, network images, or files elsewhere on the device).
+Future<bool> isInAppStorage(File file) async {
+  _appDocPath ??= (await getApplicationDocumentsDirectory()).path;
+  return p.isWithin(p.normalize(_appDocPath!), p.normalize(file.absolute.path));
+}
+
 /// A synchronous version of path resolution.
 /// Works best if initPathHelper() was called at startup.
 String resolvePathSync(String path) {
@@ -86,33 +94,40 @@ ImageProvider getUniversalImageProvider(String path,
   if (resolvedPath.startsWith('assets/') ||
       kIsWeb ||
       resolvedPath.startsWith('http')) {
-    if (width != null || height != null) {
-      return ResizeImage(provider, width: width, height: height);
-    }
-    return provider;
+    return fitResize(provider, width: width, height: height);
   } else {
-    return ResizeImage(provider,
+    return fitResize(provider,
         width: width ?? _defaultImageSize, height: height ?? _defaultImageSize);
   }
+}
+
+/// Downscales [provider] so it fits inside [width] x [height] while keeping
+/// the picture's own aspect ratio (no stretching or squashing).
+/// Small images are never upscaled. Returns [provider] unchanged when no
+/// size is given.
+ImageProvider fitResize(ImageProvider provider, {int? width, int? height}) {
+  if (width == null && height == null) return provider;
+  return ResizeImage(provider,
+      width: width, height: height, policy: ResizeImagePolicy.fit);
 }
 
 Widget getUniversalImage(String path,
     {BoxFit fit = BoxFit.cover, int? cacheWidth, int? cacheHeight}) {
   if (path.startsWith('assets/')) {
-    return Image.asset(path,
+    return Image(
+        image: fitResize(AssetImage(path),
+            width: cacheWidth, height: cacheHeight),
         fit: fit,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
         errorBuilder: (c, e, s) => Container(
             color: Colors.grey.shade200,
             child: const Icon(Icons.image, color: Colors.grey)));
   }
 
   if (kIsWeb || path.startsWith('http')) {
-    return Image.network(path,
+    return Image(
+        image: fitResize(NetworkImage(path),
+            width: cacheWidth, height: cacheHeight),
         fit: fit,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
         errorBuilder: (c, e, s) => Container(
             color: Colors.grey.shade200,
             child: const Icon(Icons.image_not_supported, color: Colors.grey)));
@@ -125,10 +140,11 @@ Widget getUniversalImage(String path,
         if (!snapshot.hasData) {
           return Container(color: Colors.grey.shade100);
         }
-        return Image.file(snapshot.data!,
+        return Image(
+            image: fitResize(FileImage(snapshot.data!),
+                width: cacheWidth ?? _defaultThumbnailSize,
+                height: cacheHeight ?? _defaultThumbnailSize),
             fit: fit,
-            cacheWidth: cacheWidth ?? _defaultThumbnailSize,
-            cacheHeight: cacheHeight ?? _defaultThumbnailSize,
             errorBuilder: (c, e, s) => Container(
                 color: Colors.grey.shade200,
                 child: const Icon(Icons.broken_image, color: Colors.grey)));

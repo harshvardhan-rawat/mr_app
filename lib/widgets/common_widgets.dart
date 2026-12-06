@@ -343,8 +343,8 @@ class MeshGradientBackground extends StatelessWidget {
   }
 }
 
-// --- FROSTED CARD (OPTIMIZED) ---
-// Performance-optimized: No blur, clean white card with subtle shadow
+// --- FROSTED CARD (CROSS-PLATFORM OPTIMIZED) ---
+// Enhanced for consistent floating appearance on Windows and Android
 class FrostedGlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -364,27 +364,55 @@ class FrostedGlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            width: width,
-            height: height,
-            padding: padding ?? const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.75),
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          // Multi-layer shadows for floating effect on all platforms
+          boxShadow: [
+            // Primary shadow - creates depth
+            BoxShadow(
+              color: const Color(0xFF1A237E).withValues(alpha: 0.08),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
+              spreadRadius: 0,
+            ),
+            // Secondary shadow - softer ambient
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+              spreadRadius: 0,
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+            child: Container(
+              padding: padding ?? const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                // Slightly more opaque for better visibility on Windows
+                color: Colors.white.withValues(alpha: 0.85),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  )
-                ]),
-            child: child,
+                  color: Colors.white.withValues(alpha: 0.9),
+                  width: 1.5,
+                ),
+                // Inner gradient for glass sheen effect
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.95),
+                    Colors.white.withValues(alpha: 0.80),
+                  ],
+                ),
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -444,7 +472,7 @@ class GlassUserBadge extends StatelessWidget {
                   backgroundColor: Colors.white.withValues(alpha: 0.8),
                   backgroundImage: imagePath != null
                       ? getUniversalImageProvider(imagePath!,
-                          width: 100) // Optimize
+                          width: 100, height: 100) // Optimize
                       : null,
                   child: imagePath == null
                       ? const Icon(Icons.person, color: Colors.grey, size: 18)

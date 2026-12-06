@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'package:flutter/cupertino.dart';
@@ -60,149 +61,163 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.blue.withValues(alpha: 0.1),
-                        blurRadius: 30,
-                        offset: const Offset(0, 10))
+                        color: const Color(0xFF1A237E).withValues(alpha: 0.10),
+                        blurRadius: 24,
+                        offset: const Offset(0, 12)),
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4)),
                   ]),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(28),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(28),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.8)),
-                  ),
-                  child: Column(
-                    children: [
-                      // Month Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left,
-                                size: 20, color: Color(0xFF1A1F36)),
-                            onPressed: () => setState(() => _selectedDate =
-                                DateTime(_selectedDate.year,
-                                    _selectedDate.month - 1, 1)),
-                          ),
-                          Text(
-                            DateFormat('MMMM yyyy').format(_selectedDate),
-                            style: const TextStyle(
-                                color: Color(0xFF1A1F36),
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right,
-                                size: 20, color: Color(0xFF1A1F36)),
-                            onPressed: () => setState(() => _selectedDate =
-                                DateTime(_selectedDate.year,
-                                    _selectedDate.month + 1, 1)),
-                          ),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.95),
+                          Colors.white.withValues(alpha: 0.85),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      // Days Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: ["M", "T", "W", "T", "F", "S", "S"]
-                            .map((d) => Text(d,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
-                                    fontWeight: FontWeight.bold)))
-                            .toList(),
-                      ),
-                      const SizedBox(height: 12),
-                      // Calendar Grid
-                      Expanded(
-                        child: GridView.builder(
-                          padding: EdgeInsets.zero,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 7,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                          ),
-                          itemCount: 42, // 6 weeks
-                          itemBuilder: (context, index) {
-                            // Calculate date
-                            final firstDayOfMonth = DateTime(
-                                _selectedDate.year, _selectedDate.month, 1);
-                            final dayOffset = firstDayOfMonth.weekday - 1;
-                            final cellDate = firstDayOfMonth
-                                .add(Duration(days: index - dayOffset));
-
-                            final isSelected =
-                                _isSameDay(cellDate, _selectedDate);
-                            final isSameMonth =
-                                cellDate.month == _selectedDate.month;
-                            final hasEvent = appointmentsProvider.appointments
-                                .any((a) => _isSameDay(a.date, cellDate));
-                            final isToday = _isSameDay(cellDate, today);
-
-                            return GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedDate = cellDate),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                decoration: BoxDecoration(
-                                  gradient: isSelected
-                                      ? const LinearGradient(colors: [
-                                          Color(0xFF4facfe),
-                                          Color(0xFF00f2fe)
-                                        ])
-                                      : null,
-                                  color: isSelected
-                                      ? null
-                                      : Colors.transparent, // Transparent
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: isToday && !isSelected
-                                      ? Border.all(
-                                          color: const Color(0xFF4facfe)
-                                              .withValues(alpha: 0.5),
-                                          width: 1.5)
-                                      : null,
-                                ),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Text(
-                                      "${cellDate.day}",
-                                      style: TextStyle(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : (isSameMonth
-                                                  ? const Color(0xFF1A1F36)
-                                                  : Colors.grey.shade400),
-                                          fontWeight: isSelected
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
-                                          fontSize: 13),
-                                    ),
-                                    if (hasEvent)
-                                      Positioned(
-                                        bottom: 4,
-                                        child: Container(
-                                          width: 4,
-                                          height: 4,
-                                          decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? Colors.white
-                                                  : const Color(0xFF00C6FF),
-                                              shape: BoxShape.circle),
-                                        ),
-                                      )
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.9)),
+                    ),
+                    child: Column(
+                      children: [
+                        // Month Header
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chevron_left,
+                                  size: 20, color: Color(0xFF1A1F36)),
+                              onPressed: () => setState(() => _selectedDate =
+                                  DateTime(_selectedDate.year,
+                                      _selectedDate.month - 1, 1)),
+                            ),
+                            Text(
+                              DateFormat('MMMM yyyy').format(_selectedDate),
+                              style: const TextStyle(
+                                  color: Color(0xFF1A1F36),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.chevron_right,
+                                  size: 20, color: Color(0xFF1A1F36)),
+                              onPressed: () => setState(() => _selectedDate =
+                                  DateTime(_selectedDate.year,
+                                      _selectedDate.month + 1, 1)),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        // Days Header
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: ["M", "T", "W", "T", "F", "S", "S"]
+                              .map((d) => Text(d,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade600,
+                                      fontWeight: FontWeight.bold)))
+                              .toList(),
+                        ),
+                        const SizedBox(height: 12),
+                        // Calendar Grid
+                        Expanded(
+                          child: GridView.builder(
+                            padding: EdgeInsets.zero,
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 7,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                            ),
+                            itemCount: 42, // 6 weeks
+                            itemBuilder: (context, index) {
+                              // Calculate date
+                              final firstDayOfMonth = DateTime(
+                                  _selectedDate.year, _selectedDate.month, 1);
+                              final dayOffset = firstDayOfMonth.weekday - 1;
+                              final cellDate = firstDayOfMonth
+                                  .add(Duration(days: index - dayOffset));
+
+                              final isSelected =
+                                  _isSameDay(cellDate, _selectedDate);
+                              final isSameMonth =
+                                  cellDate.month == _selectedDate.month;
+                              final hasEvent = appointmentsProvider.appointments
+                                  .any((a) => _isSameDay(a.date, cellDate));
+                              final isToday = _isSameDay(cellDate, today);
+
+                              return GestureDetector(
+                                onTap: () =>
+                                    setState(() => _selectedDate = cellDate),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  decoration: BoxDecoration(
+                                    gradient: isSelected
+                                        ? const LinearGradient(colors: [
+                                            Color(0xFF4facfe),
+                                            Color(0xFF00f2fe)
+                                          ])
+                                        : null,
+                                    color: isSelected
+                                        ? null
+                                        : Colors.transparent, // Transparent
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: isToday && !isSelected
+                                        ? Border.all(
+                                            color: const Color(0xFF4facfe)
+                                                .withValues(alpha: 0.5),
+                                            width: 1.5)
+                                        : null,
+                                  ),
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Text(
+                                        "${cellDate.day}",
+                                        style: TextStyle(
+                                            color: isSelected
+                                                ? Colors.white
+                                                : (isSameMonth
+                                                    ? const Color(0xFF1A1F36)
+                                                    : Colors.grey.shade400),
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                            fontSize: 13),
+                                      ),
+                                      if (hasEvent)
+                                        Positioned(
+                                          bottom: 4,
+                                          child: Container(
+                                            width: 4,
+                                            height: 4,
+                                            decoration: BoxDecoration(
+                                                color: isSelected
+                                                    ? Colors.white
+                                                    : const Color(0xFF00C6FF),
+                                                shape: BoxShape.circle),
+                                          ),
+                                        )
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -282,120 +297,145 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 index: index,
                                 child: Container(
                                   margin: const EdgeInsets.only(bottom: 12),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 16),
                                   decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                          color: Colors.grey.shade200),
-                                      boxShadow: [
-                                        BoxShadow(
-                                            color: Colors.black
-                                                .withValues(alpha: 0.03),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 4))
-                                      ]),
-                                  child: Row(
-                                    children: [
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(timeStr,
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 14,
-                                                  color: Color(0xFF1A1F36))),
-                                          const SizedBox(height: 4),
-                                          Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 8,
-                                                      vertical: 2),
-                                              decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFFE0E7FF),
-                                                  borderRadius:
-                                                      BorderRadius.circular(4)),
-                                              child: const Text("Visit",
-                                                  style: TextStyle(
-                                                      fontSize: 10,
-                                                      color: Color(0xFF4338CA),
-                                                      fontWeight:
-                                                          FontWeight.w600)))
-                                        ],
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Container(
-                                          width: 1,
-                                          height: 32,
-                                          color: Colors.grey.shade200),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                          color: const Color(0xFF1A237E)
+                                              .withValues(alpha: 0.06),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 6)),
+                                      BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.03),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2)),
+                                    ],
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 16),
+                                    decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            Colors.white
+                                                .withValues(alpha: 0.98),
+                                            Colors.white
+                                                .withValues(alpha: 0.92),
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.9))),
+                                    child: Row(
+                                      children: [
+                                        Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text(appt.doctorName,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
+                                            Text(timeStr,
                                                 style: const TextStyle(
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 14,
                                                     color: Color(0xFF1A1F36))),
-                                            const SizedBox(height: 2),
-                                            Icon(Icons.notes_rounded,
-                                                size: 14,
-                                                color: Colors.grey.shade400),
+                                            const SizedBox(height: 4),
+                                            Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 2),
+                                                decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFFE0E7FF),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            4)),
+                                                child: const Text("Visit",
+                                                    style: TextStyle(
+                                                        fontSize: 10,
+                                                        color:
+                                                            Color(0xFF4338CA),
+                                                        fontWeight:
+                                                            FontWeight.w600)))
                                           ],
                                         ),
-                                      ),
-                                      IconButton(
-                                          icon: const Icon(
-                                              Icons
-                                                  .check_circle_outline_rounded,
-                                              color: Color(0xFF10B981),
-                                              size: 24),
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
-                                          tooltip: "Complete Visit",
-                                          onPressed: () {
-                                            appointmentsProvider
-                                                .deleteAppointment(appt.id);
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(const SnackBar(
-                                                    content: Text(
-                                                        "Visit marked as complete!")));
-                                          }),
-                                      IconButton(
-                                          icon: Icon(
-                                              Icons.delete_outline_rounded,
-                                              color: Colors.grey.shade400,
-                                              size: 20),
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
-                                          tooltip: "Delete Visit",
-                                          onPressed: () {
-                                            appointmentsProvider
-                                                .deleteAppointment(appt.id);
-                                          }),
-                                      IconButton(
-                                          icon: Icon(Icons.edit_rounded,
-                                              color: Colors.blue.shade400,
-                                              size: 20),
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
-                                          tooltip: "Edit Visit",
-                                          onPressed: () {
-                                            _showAddApptDialog(
-                                                context,
-                                                doctorsProvider,
-                                                appointmentsProvider,
-                                                _selectedDate,
-                                                existingAppt: appt);
-                                          }),
-                                    ],
+                                        const SizedBox(width: 12),
+                                        Container(
+                                            width: 1,
+                                            height: 32,
+                                            color: Colors.grey.shade200),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(appt.doctorName,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: 15,
+                                                      color:
+                                                          Color(0xFF1A1F36))),
+                                              const SizedBox(height: 2),
+                                              Icon(Icons.notes_rounded,
+                                                  size: 14,
+                                                  color: Colors.grey.shade400),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                            icon: const Icon(
+                                                Icons
+                                                    .check_circle_outline_rounded,
+                                                color: Color(0xFF10B981),
+                                                size: 24),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            tooltip: "Complete Visit",
+                                            onPressed: () {
+                                              appointmentsProvider
+                                                  .deleteAppointment(appt.id);
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(const SnackBar(
+                                                      content: Text(
+                                                          "Visit marked as complete!")));
+                                            }),
+                                        IconButton(
+                                            icon: Icon(
+                                                Icons.delete_outline_rounded,
+                                                color: Colors.grey.shade400,
+                                                size: 20),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            tooltip: "Delete Visit",
+                                            onPressed: () {
+                                              appointmentsProvider
+                                                  .deleteAppointment(appt.id);
+                                            }),
+                                        IconButton(
+                                            icon: Icon(Icons.edit_rounded,
+                                                color: Colors.blue.shade400,
+                                                size: 20),
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(),
+                                            tooltip: "Edit Visit",
+                                            onPressed: () {
+                                              _showAddApptDialog(
+                                                  context,
+                                                  doctorsProvider,
+                                                  appointmentsProvider,
+                                                  _selectedDate,
+                                                  existingAppt: appt);
+                                            }),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -509,13 +549,24 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               Expanded(
                                 child: InkWell(
                                   onTap: () async {
+                                    // The picker asserts that initialDate is
+                                    // within [firstDate, lastDate], so widen the
+                                    // range to include dates far in the past or
+                                    // future (e.g. old appointments)
+                                    final now = DateTime.now();
+                                    var first = DateTime(
+                                        now.year - 1, now.month, now.day);
+                                    var last = DateTime(
+                                        now.year + 1, now.month, now.day);
+                                    final initial = DateTime(selectedDate.year,
+                                        selectedDate.month, selectedDate.day);
+                                    if (initial.isBefore(first)) first = initial;
+                                    if (initial.isAfter(last)) last = initial;
                                     final d = await showDatePicker(
                                         context: context,
-                                        initialDate: selectedDate,
-                                        firstDate: DateTime.now().subtract(
-                                            const Duration(days: 365)),
-                                        lastDate: DateTime.now()
-                                            .add(const Duration(days: 365)));
+                                        initialDate: initial,
+                                        firstDate: first,
+                                        lastDate: last);
                                     if (d != null)
                                       setSt(() => selectedDate = d);
                                   },

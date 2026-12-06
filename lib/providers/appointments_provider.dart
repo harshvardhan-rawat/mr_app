@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/data_models.dart';
+import '../utils/safe_storage.dart';
 
 /// Provider for Appointments management.
 /// Handles CRUD operations for appointments.
@@ -58,9 +59,10 @@ class AppointmentsProvider extends ChangeNotifier {
       final String? encodedAppt = prefs.getString('mr_app_appointments');
 
       if (encodedAppt != null) {
-        _appointments = (jsonDecode(encodedAppt) as List)
-            .map((json) => Appointment.fromJson(json))
-            .toList();
+        final (items, skipped) = await decodeStoredList(
+            prefs, 'mr_app_appointments', encodedAppt, Appointment.fromJson);
+        _appointments = items;
+        _errorMessage = storedListWarning('appointments', skipped);
         _appointments.sort((a, b) => a.date.compareTo(b.date));
       } else {
         // Default demo data
@@ -75,9 +77,59 @@ class AppointmentsProvider extends ChangeNotifier {
     }
   }
 
-  /// Get default appointments for first-time users (empty for production)
+  /// Get default appointments for first-time users
   List<Appointment> _getDefaultAppointments() {
-    return []; // Start fresh - no demo data
+    final now = DateTime.now();
+    return [
+      Appointment(
+          id: 'apt_1',
+          doctorId: 'doc_1',
+          doctorName: 'Dr. Rajesh Sharma',
+          date: DateTime(now.year, now.month, now.day, 10, 30),
+          notes: 'Discuss new cardiac medication'),
+      Appointment(
+          id: 'apt_2',
+          doctorId: 'doc_2',
+          doctorName: 'Dr. Priya Patel',
+          date: DateTime(now.year, now.month, now.day, 14, 00),
+          notes: 'Present clinical trial results'),
+      Appointment(
+          id: 'apt_3',
+          doctorId: 'doc_4',
+          doctorName: 'Dr. Ananya Desai',
+          date: DateTime(now.year, now.month, now.day, 16, 30),
+          notes: 'Follow-up on neurology samples'),
+      Appointment(
+          id: 'apt_4',
+          doctorId: 'doc_6',
+          doctorName: 'Dr. Arun Gupta',
+          date: DateTime(now.year, now.month, now.day + 1, 9, 00),
+          notes: 'New orthopedic product launch'),
+      Appointment(
+          id: 'apt_5',
+          doctorId: 'doc_9',
+          doctorName: 'Dr. Neha Kapoor',
+          date: DateTime(now.year, now.month, now.day + 1, 11, 30),
+          notes: 'Pediatric vaccine discussion'),
+      Appointment(
+          id: 'apt_6',
+          doctorId: 'doc_3',
+          doctorName: 'Dr. Vikram Mehta',
+          date: DateTime(now.year, now.month, now.day + 1, 15, 00),
+          notes: 'Quarterly review meeting'),
+      Appointment(
+          id: 'apt_7',
+          doctorId: 'doc_5',
+          doctorName: 'Dr. Suresh Iyer',
+          date: DateTime(now.year, now.month, now.day + 2, 10, 00),
+          notes: 'Neurological drug presentation'),
+      Appointment(
+          id: 'apt_8',
+          doctorId: 'doc_7',
+          doctorName: 'Dr. Meera Joshi',
+          date: DateTime(now.year, now.month, now.day + 2, 14, 30),
+          notes: 'Joint replacement discussion'),
+    ];
   }
 
   /// Save appointments to SharedPreferences
